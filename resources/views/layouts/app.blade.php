@@ -73,6 +73,34 @@
         max-height: 28px;
       }
 
+      /* Anti-flicker perpindahan halaman (MPA): jaga navbar tetap stabil & tidak berkedip saat pindah rute */
+      @view-transition {
+        navigation: auto;
+      }
+      #site-header {
+        min-height: 52px;
+        background-color: #ffffff;
+        view-transition-name: fds-site-header;
+      }
+      ::view-transition-group(fds-site-header) {
+        z-index: 9999;
+      }
+      ::view-transition-old(fds-site-header),
+      ::view-transition-new(fds-site-header) {
+        animation: none;
+        mix-blend-mode: normal;
+      }
+      ::view-transition-group(root) {
+        animation-duration: 120ms;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        ::view-transition-group(*),
+        ::view-transition-old(*),
+        ::view-transition-new(*) {
+          animation: none !important;
+        }
+      }
+
       /* WP Admin Bar compensation */
       .admin-bar #site-header { top: 32px; }
       @media screen and (max-width: 782px) {
@@ -102,6 +130,9 @@
     @if(!empty($nb_brand_head['favicon_url']))
     <link rel="icon" href="{!! esc_url($nb_brand_head['favicon_url']) !!}">
     <link rel="apple-touch-icon" href="{!! esc_url($nb_brand_head['favicon_url']) !!}">
+    @endif
+    @if(($nb_brand_head['display_mode'] ?? 'both') !== 'text_only' && !empty($nb_brand_head['logo_url']))
+    <link rel="preload" as="image" href="{!! esc_url($nb_brand_head['logo_url']) !!}" fetchpriority="high">
     @endif
 
     @php
@@ -425,16 +456,25 @@
           <div class="flex items-center justify-between h-[52px]">
 
             <!-- Dynamic Logo & Brand -->
-            <a href="{!! esc_url(home_url('/')) !!}" class="nav-direct-link flex items-center gap-2.5 group">
+            <a href="{!! esc_url(home_url('/')) !!}" class="nav-direct-link flex items-center gap-2.5 group flex-shrink-0">
               @if($nb_brand['display_mode'] !== 'text_only')
                 @if($nb_brand['has_logo'])
+                  @php
+                    $nb_logo_alt = $nb_brand_text !== '' ? $nb_brand_text : 'Full Drone Solutions';
+                    if (function_exists('fds_scrub_legacy_text')) {
+                      $nb_logo_alt = fds_scrub_legacy_text($nb_logo_alt, true, true, true);
+                    }
+                    $nb_logo_h = max(16, (int) ($nb_brand['logo_height'] ?? 28));
+                  @endphp
                   <img src="{!! esc_url($nb_brand['logo_url']) !!}"
-                       alt="{{ $nb_brand_text }}"
-                       width="195"
-                       height="{{ (int) $nb_brand['logo_height'] }}"
-                       decoding="async"
-                       style="height: {{ (int) $nb_brand['logo_height'] }}px; width: auto; max-width: 220px; object-fit: contain;"
-                       class="transition-transform duration-200 group-hover:scale-[1.03]">
+                       alt="{{ $nb_logo_alt }}"
+                       height="{{ $nb_logo_h }}"
+                       loading="eager"
+                       decoding="sync"
+                       fetchpriority="high"
+                       data-no-lazy="1"
+                       style="display: block; height: {{ $nb_logo_h }}px; width: auto; max-width: 220px; object-fit: contain;"
+                       class="fds-navbar-logo no-lazy skip-lazy transition-transform duration-200 group-hover:scale-[1.03]">
                 @else
                   <svg class="w-5 h-5 text-[#1d1d1f] group-hover:text-[#0f808a] transition-colors flex-shrink-0" viewBox="0 0 20 20" fill="currentColor" @if($nb_brand['display_mode'] !== 'logo_only' && $nb_brand_text !== '') aria-hidden="true" @else role="img" aria-label="{{ $nb_brand_text ?: 'Full Drone Solutions' }}" @endif>
                     <path d="M10 2L3 6l7 4 7-4-7-4zM3 14l7 4 7-4M3 10l7 4 7-4"/>

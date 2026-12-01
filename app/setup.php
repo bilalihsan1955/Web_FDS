@@ -99,6 +99,35 @@ add_filter('litespeed_optm_js_exc', function ($excludes) {
 });
 
 /**
+ * Kecualikan logo navbar & gambar prioritas dari LiteSpeed Image Lazy-Load agar tidak pernah
+ * berubah menjadi placeholder 1x1 transparan / berkedip saat perpindahan halaman.
+ */
+add_filter('litespeed_media_lazy_img_cls_excludes', function ($excludes) {
+    $excludes = is_array($excludes) ? $excludes : [];
+    foreach (['fds-navbar-logo', 'no-lazy', 'skip-lazy'] as $cls) {
+        if (!in_array($cls, $excludes, true)) {
+            $excludes[] = $cls;
+        }
+    }
+    return $excludes;
+});
+
+add_filter('litespeed_media_lazy_img_excludes', function ($excludes) {
+    $excludes = is_array($excludes) ? $excludes : [];
+    if (function_exists(__NAMESPACE__ . '\\fds_get_navbar_brand')) {
+        $brand = fds_get_navbar_brand();
+        $logo  = trim((string) ($brand['logo_url'] ?? ''));
+        if ($logo !== '') {
+            $basename = basename((string) wp_parse_url($logo, PHP_URL_PATH));
+            if ($basename !== '' && !in_array($basename, $excludes, true)) {
+                $excludes[] = $basename;
+            }
+        }
+    }
+    return $excludes;
+});
+
+/**
  * Tunda eksekusi third-party Facebook Pixel (fbevents.js - 223 KiB / 505ms TBT) hingga interaksi pertama pengguna
  * sehingga Total Blocking Time (TBT) Mobile menjadi 0ms tanpa menghilangkan tracking pengunjung asli.
  */
