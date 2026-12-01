@@ -59,7 +59,7 @@
 {{-- 1. HERO KATEGORI --}}
 <section class="fds-cinema-hero">
   <img src="{!! esc_url($vis['hero_img'] ?? '') !!}"
-       alt="{{ $cln($cat['short_title'] ?? 'Layanan FDS') }} — Full Drone Solutions"
+       alt="{{ $cln($vis['hero_alt'] ?? (($cat['short_title'] ?? 'Layanan FDS') . ' — Full Drone Solutions')) }}"
        class="fds-cinema-bg"
        width="1200"
        height="750"
@@ -91,7 +91,7 @@
         <p class="fds-lead">{{ $lead_intro }}</p>
       </div>
       <figure class="fds-media-stage" data-aos="fade-up" data-aos-delay="90">
-        <img src="{!! esc_url($vis['story_img'] ?? '') !!}" alt="{{ $cln($cat['short_title'] ?? 'Layanan') }} — Operasi Lapangan FDS" loading="lazy" decoding="async" width="1200" height="750">
+        <img src="{!! esc_url($vis['story_img'] ?? '') !!}" alt="{{ $cln($vis['story_alt'] ?? (($cat['short_title'] ?? 'Layanan') . ' — Operasi Lapangan FDS')) }}" loading="lazy" decoding="async" width="1200" height="750">
       </figure>
     </div>
   </div>
@@ -158,7 +158,7 @@
 
     @if(!empty($vis['cutout']))
       <div class="fds-hardware-cutout" data-aos="zoom-in" style="margin-top:40px;">
-        <img src="{!! esc_url($vis['cutout']) !!}" alt="Armada UAV {{ $cln($cat['short_title'] ?? 'FDS') }}" loading="lazy" decoding="async" width="1148" height="559">
+        <img src="{!! esc_url($vis['cutout']) !!}" alt="{{ $cln($vis['cutout_alt'] ?? ('Armada UAV ' . ($cat['short_title'] ?? 'FDS'))) }}" loading="lazy" decoding="async" width="1148" height="559">
       </div>
     @endif
   </div>

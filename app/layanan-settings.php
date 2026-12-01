@@ -894,6 +894,48 @@ function fds_resolve_local_media(string $upload_rel, string $theme_fallback_rel)
 }
 
 /**
+ * Resolusi fotografi visual & galeri untuk Hub Layanan (/layanan/).
+ */
+function fds_get_hub_visuals(array $hub = []): array {
+    $img_base = get_template_directory_uri() . '/public/images/';
+    $base = [
+        'hero_img'  => $img_base . 'site/hero-2.webp',
+        'hero_alt'  => 'Solusi Layanan UAV & Pemetaan Geospasial Full Drone Solutions',
+        'story_img' => $img_base . 'site/workshop-deltav.webp',
+        'story_alt' => 'Ekosistem Manufaktur dan Layanan UAV Full Drone Solutions',
+        'gallery'   => [
+            ['url' => $img_base . 'sectors/pertambangan.webp', 'caption' => 'Akuisisi Drone LiDAR Sektor Pertambangan'],
+            ['url' => $img_base . 'site/hero-2.webp', 'caption' => 'Pemetaan Koridor Fixed-Wing VTOL DELTAV'],
+            ['url' => $img_base . 'sectors/perkebunan-pertanian.webp', 'caption' => 'Aplikasi & Pencitraan Perkebunan Presisi'],
+            ['url' => $img_base . 'sectors/energi-infrastruktur.webp', 'caption' => 'Inspeksi Infrastruktur Energi & Utilitas'],
+            ['url' => $img_base . 'site/workshop-deltav.webp', 'caption' => 'Perakitan & Kalibrasi Workshop Sleman'],
+            ['url' => $img_base . 'site/about-team.webp', 'caption' => 'Tim Teknis & Pilot Bersertifikat FDS'],
+        ],
+    ];
+
+    if (!empty($hub['hero_image']) && is_string($hub['hero_image'])) {
+        $base['hero_img'] = $hub['hero_image'];
+    }
+    if (!empty($hub['hero_image_alt']) && is_string($hub['hero_image_alt'])) {
+        $base['hero_alt'] = $hub['hero_image_alt'];
+    }
+    if (!empty($hub['story_image']) && is_string($hub['story_image'])) {
+        $base['story_img'] = $hub['story_image'];
+    }
+    if (!empty($hub['story_image_alt']) && is_string($hub['story_image_alt'])) {
+        $base['story_alt'] = $hub['story_image_alt'];
+    }
+    if (!empty($hub['gallery']) && is_array($hub['gallery'])) {
+        $custom_gal = array_values(array_filter($hub['gallery'], static fn($g) => !empty($g['url'])));
+        if (!empty($custom_gal)) {
+            $base['gallery'] = $custom_gal;
+        }
+    }
+
+    return $base;
+}
+
+/**
  * Resolusi fotografi visual & galeri per Sektor Industri (/layanan/{sektor}/).
  */
 function fds_get_sector_visuals(string $slug, array $sector = []): array {
@@ -1071,9 +1113,28 @@ function fds_get_sector_visuals(string $slug, array $sector = []): array {
     $base = $defaults[$slug] ?? $defaults['pertambangan'];
     if (!empty($sector['hero_image']) && is_string($sector['hero_image'])) {
         $base['hero_img'] = $sector['hero_image'];
+    } elseif (!empty($sector['image']) && is_string($sector['image'])) {
+        $base['hero_img'] = $sector['image'];
+    }
+    if (!empty($sector['hero_image_alt']) && is_string($sector['hero_image_alt'])) {
+        $base['hero_alt'] = $sector['hero_image_alt'];
+    } elseif (!empty($sector['image_alt']) && is_string($sector['image_alt'])) {
+        $base['hero_alt'] = $sector['image_alt'];
     }
     if (!empty($sector['story_image']) && is_string($sector['story_image'])) {
         $base['story_img'] = $sector['story_image'];
+    }
+    if (!empty($sector['story_image_alt']) && is_string($sector['story_image_alt'])) {
+        $base['story_alt'] = $sector['story_image_alt'];
+    }
+    if (!empty($sector['solutions']) && is_array($sector['solutions'])) {
+        foreach ($sector['solutions'] as $sol_item) {
+            $sol_n = trim((string) ($sol_item['name'] ?? ''));
+            $sol_i = trim((string) ($sol_item['image'] ?? ''));
+            if ($sol_n !== '' && $sol_i !== '') {
+                $base['solution_photos'][$sol_n] = $sol_i;
+            }
+        }
     }
     if (!empty($sector['gallery']) && is_array($sector['gallery'])) {
         $custom_gal = array_values(array_filter($sector['gallery'], static fn($g) => !empty($g['url'])));
@@ -1136,6 +1197,28 @@ function fds_get_category_visuals(string $slug, array $cat = []): array {
     ];
 
     $base = $defaults[$slug] ?? $defaults['jasa-foto-udara-lidar'];
+    $base['hero_alt']   = trim((string) ($cat['short_title'] ?? 'Layanan FDS')) . ' — Full Drone Solutions';
+    $base['story_alt']  = trim((string) ($cat['short_title'] ?? 'Layanan')) . ' — Operasi Lapangan FDS';
+    $base['cutout_alt'] = 'Armada UAV ' . trim((string) ($cat['short_title'] ?? 'FDS'));
+
+    if (!empty($cat['hero_image']) && is_string($cat['hero_image'])) {
+        $base['hero_img'] = $cat['hero_image'];
+    }
+    if (!empty($cat['hero_image_alt']) && is_string($cat['hero_image_alt'])) {
+        $base['hero_alt'] = $cat['hero_image_alt'];
+    }
+    if (!empty($cat['story_image']) && is_string($cat['story_image'])) {
+        $base['story_img'] = $cat['story_image'];
+    }
+    if (!empty($cat['story_image_alt']) && is_string($cat['story_image_alt'])) {
+        $base['story_alt'] = $cat['story_image_alt'];
+    }
+    if (!empty($cat['cutout_image']) && is_string($cat['cutout_image'])) {
+        $base['cutout'] = $cat['cutout_image'];
+    }
+    if (!empty($cat['cutout_alt']) && is_string($cat['cutout_alt'])) {
+        $base['cutout_alt'] = $cat['cutout_alt'];
+    }
     if (!empty($cat['gallery']) && is_array($cat['gallery'])) {
         $custom = array_values(array_filter($cat['gallery'], static fn($g) => !empty($g['url'])));
         if (!empty($custom)) {

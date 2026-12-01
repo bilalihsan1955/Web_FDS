@@ -157,6 +157,25 @@ function fds_admin_parse_method_comparison(array $post): array {
     ];
 }
 
+function fds_admin_parse_gallery_items($urls, $captions): array {
+    if (!is_array($urls)) {
+        return [];
+    }
+    $out = [];
+    foreach ($urls as $idx => $u_raw) {
+        $u = esc_url_raw(trim(wp_unslash((string) $u_raw)));
+        $c = is_array($captions) ? fds_admin_unslash_text($captions[$idx] ?? '') : '';
+        if ($u === '') {
+            continue;
+        }
+        $out[] = [
+            'url'     => $u,
+            'caption' => $c,
+        ];
+    }
+    return $out;
+}
+
 function fds_admin_parse_repeater_pairs($titles, $descs, string $k1 = 'title', string $k2 = 'desc'): array {
     if (!is_array($titles)) {
         return [];
@@ -300,6 +319,11 @@ function fds_handle_layanan_admin_post(string $active_tab, array $tabs): array {
             'h1'                 => fds_admin_unslash_text($_POST['h1'] ?? ''),
             'subtitle'           => fds_admin_unslash_textarea($_POST['subtitle'] ?? ''),
             'hero_summary'       => fds_admin_unslash_textarea($_POST['hero_summary'] ?? ''),
+            'hero_image'         => esc_url_raw(trim(wp_unslash((string) ($_POST['hero_image'] ?? '')))),
+            'hero_image_alt'     => fds_admin_unslash_text($_POST['hero_image_alt'] ?? ''),
+            'story_image'        => esc_url_raw(trim(wp_unslash((string) ($_POST['story_image'] ?? '')))),
+            'story_image_alt'    => fds_admin_unslash_text($_POST['story_image_alt'] ?? ''),
+            'gallery'            => fds_admin_parse_gallery_items($_POST['gal_url'] ?? [], $_POST['gal_caption'] ?? []),
             'cta_primary_text'   => fds_admin_unslash_text($_POST['cta_primary_text'] ?? ''),
             'cta_primary_url'    => fds_sanitize_service_url((string) ($_POST['cta_primary_url'] ?? '')),
             'cta_secondary_text' => fds_admin_unslash_text($_POST['cta_secondary_text'] ?? ''),
@@ -361,12 +385,17 @@ function fds_handle_layanan_admin_post(string $active_tab, array $tabs): array {
                 if ($sn === '' && $sd === '') {
                     continue;
                 }
-                $solutions[] = [
+                $sol_entry = [
                     'name'       => $sn,
                     'desc'       => $sd,
                     'link_url'   => fds_sanitize_service_url((string) ($_POST['sol_url'][$idx] ?? '')),
                     'link_label' => fds_admin_unslash_text($_POST['sol_label'][$idx] ?? ''),
                 ];
+                $sol_img = esc_url_raw(trim(wp_unslash((string) ($_POST['sol_image'][$idx] ?? ''))));
+                if ($sol_img !== '') {
+                    $sol_entry['image'] = $sol_img;
+                }
+                $solutions[] = $sol_entry;
             }
         }
 
@@ -441,6 +470,11 @@ function fds_handle_layanan_admin_post(string $active_tab, array $tabs): array {
             'home_tag'          => fds_admin_unslash_text($_POST['home_tag'] ?? ''),
             'image'             => esc_url_raw(wp_unslash((string) ($_POST['image'] ?? ''))),
             'image_alt'         => fds_admin_unslash_text($_POST['image_alt'] ?? ''),
+            'hero_image'        => esc_url_raw(trim(wp_unslash((string) ($_POST['hero_image'] ?? '')))),
+            'hero_image_alt'    => fds_admin_unslash_text($_POST['hero_image_alt'] ?? ''),
+            'story_image'       => esc_url_raw(trim(wp_unslash((string) ($_POST['story_image'] ?? '')))),
+            'story_image_alt'   => fds_admin_unslash_text($_POST['story_image_alt'] ?? ''),
+            'gallery'           => fds_admin_parse_gallery_items($_POST['gal_url'] ?? [], $_POST['gal_caption'] ?? []),
             'h1'                => fds_admin_unslash_text($_POST['h1'] ?? ''),
             'subtitle'          => fds_admin_unslash_text($_POST['subtitle'] ?? ''),
             'hero_summary'      => fds_admin_unslash_textarea($_POST['hero_summary'] ?? ''),
@@ -514,6 +548,13 @@ function fds_handle_layanan_admin_post(string $active_tab, array $tabs): array {
             'h1'               => fds_admin_unslash_text($_POST['h1'] ?? ''),
             'subtitle'         => fds_admin_unslash_text($_POST['subtitle'] ?? ''),
             'hero_summary'     => fds_admin_unslash_textarea($_POST['hero_summary'] ?? ''),
+            'hero_image'       => esc_url_raw(trim(wp_unslash((string) ($_POST['hero_image'] ?? '')))),
+            'hero_image_alt'   => fds_admin_unslash_text($_POST['hero_image_alt'] ?? ''),
+            'story_image'      => esc_url_raw(trim(wp_unslash((string) ($_POST['story_image'] ?? '')))),
+            'story_image_alt'  => fds_admin_unslash_text($_POST['story_image_alt'] ?? ''),
+            'cutout_image'     => esc_url_raw(trim(wp_unslash((string) ($_POST['cutout_image'] ?? '')))),
+            'cutout_alt'       => fds_admin_unslash_text($_POST['cutout_alt'] ?? ''),
+            'gallery'          => fds_admin_parse_gallery_items($_POST['gal_url'] ?? [], $_POST['gal_caption'] ?? []),
             'intro_paragraphs' => fds_admin_parse_lines($_POST['intro_paragraphs'] ?? ''),
             'challenge_section'=> [
                 'eyebrow'     => fds_admin_unslash_text($_POST['ch_eyebrow'] ?? ''),
@@ -587,6 +628,86 @@ function fds_handle_layanan_admin_post(string $active_tab, array $tabs): array {
 }
 
 // 7. SHARED SECTION RENDER HELPERS FOR ADMIN PAGE
+function fds_render_layanan_media_field(
+    string $label,
+    string $url_name,
+    string $url_val,
+    string $alt_name = '',
+    string $alt_val = '',
+    string $hint = '',
+    string $fallback_preview = ''
+): void {
+    $preview_src = trim($url_val) !== '' ? $url_val : $fallback_preview;
+    ?>
+    <div class="fds-media-row" style="display:flex;gap:14px;align-items:center;margin:10px 0 14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px;">
+        <div style="width:120px;height:72px;border-radius:6px;border:1px solid #cbd5e1;background:#e2e8f0;overflow:hidden;flex-shrink:0;display:flex;align-items:center;justify-content:center;">
+            <img class="fds-media-preview" src="<?php echo esc_url($preview_src); ?>" alt="" style="width:100%;height:100%;object-fit:cover;<?php echo $preview_src !== '' ? '' : 'display:none;'; ?>">
+            <span class="fds-media-empty" style="font-size:11px;color:#64748b;<?php echo $preview_src !== '' ? 'display:none;' : ''; ?>">Kosong</span>
+        </div>
+        <div style="flex:1;display:grid;gap:8px;">
+            <div class="fds-field" style="margin:0;">
+                <label><?php echo esc_html($label); ?></label>
+                <div style="display:flex;gap:8px;align-items:center;">
+                    <input type="text" class="fds-media-url-input" name="<?php echo esc_attr($url_name); ?>" value="<?php echo esc_attr($url_val); ?>" placeholder="<?php echo esc_attr($fallback_preview !== '' ? 'Kosongkan untuk default tema, atau pilih/tempel URL gambar...' : 'https://...'); ?>" style="flex:1;">
+                    <button type="button" class="button fds-media-pick-btn">Pilih / Unggah</button>
+                    <button type="button" class="button fds-media-clear-btn" data-fallback="<?php echo esc_attr($fallback_preview); ?>" style="color:#dc2626;">Hapus</button>
+                </div>
+                <?php if ($hint !== ''): ?>
+                    <span class="fds-hint"><?php echo esc_html($hint); ?></span>
+                <?php endif; ?>
+            </div>
+            <?php if ($alt_name !== ''): ?>
+                <div class="fds-field" style="margin:0;">
+                    <label>Alt Text Gambar (SEO)</label>
+                    <input type="text" name="<?php echo esc_attr($alt_name); ?>" value="<?php echo esc_attr($alt_val); ?>" placeholder="Deskripsi singkat gambar untuk SEO & aksesibilitas">
+                </div>
+            <?php endif; ?>
+        </div>
+    </div>
+    <?php
+}
+
+function fds_render_layanan_gallery_card(array $gallery_items, string $heading = 'Galeri Dokumentasi Lapangan', string $hint = 'Foto yang tampil pada bagian Dokumentasi / Galeri di bawah halaman. Anda dapat menambah, menghapus, atau mengurutkan ulang foto.'): void {
+    ?>
+    <div class="fds-card">
+        <h3><?php echo esc_html($heading); ?></h3>
+        <p class="fds-hint" style="margin:-4px 0 12px;"><?php echo esc_html($hint); ?></p>
+        <div class="fds-rep-header">
+            <strong>Daftar Foto Galeri</strong>
+            <button type="button" class="button button-small" onclick="fdsAddGalleryRow()">+ Tambah Foto Galeri</button>
+        </div>
+        <div id="gal-list" class="fds-rep-list">
+            <?php foreach ($gallery_items as $gi): ?>
+                <?php
+                $g_u = (string) ($gi['url'] ?? '');
+                $g_c = (string) ($gi['caption'] ?? '');
+                ?>
+                <div class="fds-rep-row fds-media-row">
+                    <div class="fds-rep-controls">
+                        <button type="button" class="button button-small" onclick="fdsMoveRow(this,-1)">&uarr;</button>
+                        <button type="button" class="button button-small" onclick="fdsMoveRow(this,1)">&darr;</button>
+                        <button type="button" class="button button-small button-link-delete" onclick="fdsRemoveRow(this)">Hapus</button>
+                    </div>
+                    <div style="display:flex;gap:12px;align-items:center;">
+                        <div style="width:96px;height:60px;border-radius:6px;border:1px solid #cbd5e1;background:#e2e8f0;overflow:hidden;flex-shrink:0;display:flex;align-items:center;justify-content:center;">
+                            <img class="fds-media-preview" src="<?php echo esc_url($g_u); ?>" alt="" style="width:100%;height:100%;object-fit:cover;<?php echo $g_u !== '' ? '' : 'display:none;'; ?>">
+                            <span class="fds-media-empty" style="font-size:10.5px;color:#64748b;<?php echo $g_u !== '' ? 'display:none;' : ''; ?>">Kosong</span>
+                        </div>
+                        <div style="flex:1;display:grid;gap:6px;">
+                            <div style="display:flex;gap:8px;align-items:center;">
+                                <input type="text" class="fds-media-url-input" name="gal_url[]" value="<?php echo esc_attr($g_u); ?>" placeholder="URL Foto (https://...)" style="flex:1;margin:0;">
+                                <button type="button" class="button fds-media-pick-btn">Pilih Foto</button>
+                            </div>
+                            <input type="text" name="gal_caption[]" value="<?php echo esc_attr($g_c); ?>" placeholder="Caption / Keterangan Foto" style="margin:0;">
+                        </div>
+                    </div>
+                </div>
+            <?php endforeach; ?>
+        </div>
+    </div>
+    <?php
+}
+
 function fds_render_shared_seo_quote_fields(array $d, bool $include_service_type): void {
     $qd  = $d['quote_defaults'] ?? [];
     $seo = $d['seo'] ?? [];
@@ -974,8 +1095,29 @@ function render_layanan_content_admin_page() {
             <input type="hidden" name="fds_layanan_tab" value="<?php echo esc_attr($active_tab); ?>">
 
             <?php if ($meta['kind'] === 'hub'): ?>
+                <?php $hub_vis = function_exists(__NAMESPACE__ . '\\fds_get_hub_visuals') ? fds_get_hub_visuals($current_data) : []; ?>
                 <div class="fds-card">
-                    <h3>Hero &amp; Pengantar Hub (/layanan/)</h3>
+                    <h3>Hero, Visual Utama &amp; Pengantar Hub (/layanan/)</h3>
+                    <?php
+                    fds_render_layanan_media_field(
+                        'Gambar Background Hero Hub (/layanan/)',
+                        'hero_image',
+                        (string) ($current_data['hero_image'] ?? ''),
+                        'hero_image_alt',
+                        (string) ($current_data['hero_image_alt'] ?? ($hub_vis['hero_alt'] ?? '')),
+                        'Tampil sebagai gambar latar penuh pada Hero section halaman /layanan/.',
+                        (string) ($hub_vis['hero_img'] ?? '')
+                    );
+                    fds_render_layanan_media_field(
+                        'Gambar Section Pengantar (Story Split di bawah Hero)',
+                        'story_image',
+                        (string) ($current_data['story_image'] ?? ''),
+                        'story_image_alt',
+                        (string) ($current_data['story_image_alt'] ?? ($hub_vis['story_alt'] ?? '')),
+                        'Tampil di samping teks pengantar Ekosistem Layanan pada halaman /layanan/.',
+                        (string) ($hub_vis['story_img'] ?? '')
+                    );
+                    ?>
                     <div class="fds-grid-2">
                         <div class="fds-field">
                             <label>Eyebrow Hero</label>
@@ -1051,13 +1193,19 @@ function render_layanan_content_admin_page() {
                 </div>
 
                 <?php
+                fds_render_layanan_gallery_card(
+                    (array) ($hub_vis['gallery'] ?? []),
+                    'Galeri Dokumentasi Operasi Lintas Sektor (/layanan/)',
+                    'Foto-foto yang tampil pada section Dokumentasi Operasi Lintas Sektor di bawah Alur Kerja.'
+                );
                 fds_render_shared_challenge_cost_eeat_faq($current_data, (array) ($current_data['workflow']['steps'] ?? []), true);
                 fds_render_shared_seo_quote_fields($current_data, false);
                 ?>
 
             <?php elseif ($meta['kind'] === 'sektor'): ?>
+                <?php $sec_vis = function_exists(__NAMESPACE__ . '\\fds_get_sector_visuals') ? fds_get_sector_visuals((string) $meta['slug'], $current_data) : []; ?>
                 <div class="fds-card">
-                    <h3>Identitas Kartu Sektor, Gambar &amp; Hero</h3>
+                    <h3>Identitas Kartu Sektor, Gambar Hero, Story Split &amp; Pengantar</h3>
                     <div class="fds-grid-3">
                         <div class="fds-field">
                             <label>Nomor Sektor (01–06)</label>
@@ -1090,22 +1238,35 @@ function render_layanan_content_admin_page() {
                             <textarea name="card_tags" rows="4"><?php echo esc_textarea(implode("\n", $tag_lines)); ?></textarea>
                         </div>
                     </div>
-                    <div style="display:flex;gap:14px;align-items:center;margin:10px 0 14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px;">
-                        <img id="sec-img-preview" src="<?php echo esc_url($current_data['image'] ?? ''); ?>" style="width:120px;height:72px;object-fit:cover;border-radius:6px;border:1px solid #cbd5e1;background:#e2e8f0;">
-                        <div style="flex:1;display:grid;gap:8px;">
-                            <div class="fds-field" style="margin:0;">
-                                <label>URL Gambar Sektor</label>
-                                <div style="display:flex;gap:8px;">
-                                    <input type="text" id="sec-img-input" name="image" value="<?php echo esc_attr($current_data['image'] ?? ''); ?>" style="flex:1;">
-                                    <button type="button" id="sec-img-upload" class="button">Pilih / Unggah</button>
-                                </div>
-                            </div>
-                            <div class="fds-field" style="margin:0;">
-                                <label>Alt Text Gambar (SEO)</label>
-                                <input type="text" name="image_alt" value="<?php echo esc_attr($current_data['image_alt'] ?? ''); ?>">
-                            </div>
-                        </div>
-                    </div>
+                    <?php
+                    fds_render_layanan_media_field(
+                        'Gambar Kartu Sektor (Tampil di Beranda & Hub /layanan/)',
+                        'image',
+                        (string) ($current_data['image'] ?? ''),
+                        'image_alt',
+                        (string) ($current_data['image_alt'] ?? ''),
+                        'Foto kartu sektor di halaman Beranda & /layanan/. Juga dipakai sebagai Hero bila Gambar Hero Khusus di bawah dikosongkan.',
+                        (string) ($sec_vis['hero_img'] ?? '')
+                    );
+                    fds_render_layanan_media_field(
+                        'Gambar Background Hero Khusus Halaman Sektor (Opsional)',
+                        'hero_image',
+                        (string) ($current_data['hero_image'] ?? ''),
+                        'hero_image_alt',
+                        (string) ($current_data['hero_image_alt'] ?? ($sec_vis['hero_alt'] ?? '')),
+                        'Kosongkan jika ingin sama dengan Gambar Kartu Sektor di atas.',
+                        (string) ($sec_vis['hero_img'] ?? '')
+                    );
+                    fds_render_layanan_media_field(
+                        'Gambar Section Pengantar / Story Split (di bawah Hero)',
+                        'story_image',
+                        (string) ($current_data['story_image'] ?? ''),
+                        'story_image_alt',
+                        (string) ($current_data['story_image_alt'] ?? ($sec_vis['story_alt'] ?? '')),
+                        'Foto besar di sebelah kanan teks pengantar sektor.',
+                        (string) ($sec_vis['story_img'] ?? '')
+                    );
+                    ?>
                     <div class="fds-grid-2">
                         <div class="fds-field">
                             <label>Heading Utama Halaman (H1)</label>
@@ -1134,8 +1295,13 @@ function render_layanan_content_admin_page() {
                         <button type="button" class="button button-small" onclick="fdsAddSolutionRow()">+ Tambah Solusi</button>
                     </div>
                     <div id="sol-list" class="fds-rep-list">
-                        <?php foreach ((array) ($current_data['solutions'] ?? []) as $sol): ?>
-                            <div class="fds-rep-row">
+                        <?php foreach ((array) ($current_data['solutions'] ?? []) as $sol_idx => $sol): ?>
+                            <?php
+                            $sol_saved_img = (string) ($sol['image'] ?? '');
+                            $sol_def_img   = (string) (($sec_vis['solution_photos'][$sol['name'] ?? ''] ?? '') ?: ($sec_vis['gallery'][$sol_idx]['url'] ?? ''));
+                            $sol_prev_img  = $sol_saved_img !== '' ? $sol_saved_img : $sol_def_img;
+                            ?>
+                            <div class="fds-rep-row fds-media-row">
                                 <div class="fds-rep-controls">
                                     <button type="button" class="button button-small" onclick="fdsMoveRow(this,-1)">&uarr;</button>
                                     <button type="button" class="button button-small" onclick="fdsMoveRow(this,1)">&darr;</button>
@@ -1146,6 +1312,12 @@ function render_layanan_content_admin_page() {
                                 <div class="fds-grid-2">
                                     <input type="text" name="sol_label[]" value="<?php echo esc_attr($sol['link_label'] ?? ''); ?>" placeholder="Teks Tautan (opsional)">
                                     <input type="text" name="sol_url[]" value="<?php echo esc_attr($sol['link_url'] ?? ''); ?>" placeholder="URL Tautan (opsional)">
+                                </div>
+                                <div style="display:flex;gap:10px;align-items:center;margin-top:8px;">
+                                    <img class="fds-media-preview" src="<?php echo esc_url($sol_prev_img); ?>" alt="" style="width:68px;height:44px;object-fit:cover;border-radius:4px;border:1px solid #cbd5e1;background:#e2e8f0;<?php echo $sol_prev_img !== '' ? '' : 'display:none;'; ?>">
+                                    <input type="text" class="fds-media-url-input" name="sol_image[]" value="<?php echo esc_attr($sol_saved_img); ?>" placeholder="Foto Kartu Solusi (opsional — tampil di 3 kartu foto utama)" style="flex:1;margin:0;">
+                                    <button type="button" class="button button-small fds-media-pick-btn">Pilih Foto</button>
+                                    <button type="button" class="button button-small fds-media-clear-btn" data-fallback="<?php echo esc_attr($sol_def_img); ?>" style="color:#dc2626;">Reset</button>
                                 </div>
                             </div>
                         <?php endforeach; ?>
@@ -1267,13 +1439,48 @@ function render_layanan_content_admin_page() {
                 </div>
 
                 <?php
+                fds_render_layanan_gallery_card(
+                    (array) ($sec_vis['gallery'] ?? []),
+                    'Galeri Dokumentasi Lapangan & Armada Survei (Sektor)',
+                    'Foto-foto yang tampil pada section Dokumentasi Lapangan & Armada Survei di bawah kartu solusi.'
+                );
                 fds_render_shared_challenge_cost_eeat_faq($current_data, (array) ($current_data['workflow_steps'] ?? []), false);
                 fds_render_shared_seo_quote_fields($current_data, true);
                 ?>
 
             <?php elseif ($meta['kind'] === 'kategori'): ?>
+                <?php $kat_vis = function_exists(__NAMESPACE__ . '\\fds_get_category_visuals') ? fds_get_category_visuals((string) $meta['slug'], $current_data) : []; ?>
                 <div class="fds-card">
-                    <h3>Hero &amp; Pengantar Kategori Layanan</h3>
+                    <h3>Hero, Visual Utama &amp; Pengantar Kategori Layanan</h3>
+                    <?php
+                    fds_render_layanan_media_field(
+                        'Gambar Background Hero Kategori Layanan',
+                        'hero_image',
+                        (string) ($current_data['hero_image'] ?? ''),
+                        'hero_image_alt',
+                        (string) ($current_data['hero_image_alt'] ?? ($kat_vis['hero_alt'] ?? '')),
+                        'Tampil sebagai gambar latar penuh pada Hero halaman kategori layanan ini.',
+                        (string) ($kat_vis['hero_img'] ?? '')
+                    );
+                    fds_render_layanan_media_field(
+                        'Gambar Section Pengantar / Story Split (di bawah Hero)',
+                        'story_image',
+                        (string) ($current_data['story_image'] ?? ''),
+                        'story_image_alt',
+                        (string) ($current_data['story_image_alt'] ?? ($kat_vis['story_alt'] ?? '')),
+                        'Foto besar di samping paragraf pengantar kategori layanan.',
+                        (string) ($kat_vis['story_img'] ?? '')
+                    );
+                    fds_render_layanan_media_field(
+                        'Gambar Armada / Cutout Teknis (PNG Transparan di Section Alur Kerja)',
+                        'cutout_image',
+                        (string) ($current_data['cutout_image'] ?? ''),
+                        'cutout_alt',
+                        (string) ($current_data['cutout_alt'] ?? ($kat_vis['cutout_alt'] ?? '')),
+                        'Tampil di bawah langkah alur kerja pada band teal.',
+                        (string) ($kat_vis['cutout'] ?? '')
+                    );
+                    ?>
                     <div class="fds-grid-2">
                         <div class="fds-field">
                             <label>Nama Singkat Kategori (Menu &amp; Footer)</label>
@@ -1369,6 +1576,11 @@ function render_layanan_content_admin_page() {
                 </div>
 
                 <?php
+                fds_render_layanan_gallery_card(
+                    (array) ($kat_vis['gallery'] ?? []),
+                    'Galeri Dokumentasi Lapangan & Operasi Teknis (Kategori)',
+                    'Foto-foto yang tampil pada section Dokumentasi Lapangan & Operasi Teknis di atas FAQ.'
+                );
                 fds_render_shared_challenge_cost_eeat_faq($current_data, (array) ($current_data['workflow_steps'] ?? []), false);
                 fds_render_shared_seo_quote_fields($current_data, true);
                 ?>
@@ -1510,19 +1722,72 @@ function render_layanan_content_admin_page() {
 
     <script>
     jQuery(document).ready(function($) {
-        $('#sec-img-upload').on('click', function(e) {
+        function fdsSyncMediaRow($row, url, fallback) {
+            var showUrl = (url && $.trim(url) !== '') ? $.trim(url) : (fallback || '');
+            var $prev = $row.find('.fds-media-preview').first();
+            var $empty = $row.find('.fds-media-empty').first();
+            if (showUrl !== '') {
+                $prev.attr('src', showUrl).show();
+                $empty.hide();
+            } else {
+                $prev.attr('src', '').hide();
+                $empty.show();
+            }
+        }
+
+        $(document).on('click', '.fds-media-pick-btn', function(e) {
             e.preventDefault();
+            if (typeof wp === 'undefined' || !wp.media) return;
+            var $row = $(this).closest('.fds-media-row');
             var uploader = wp.media({
-                title: 'Pilih Gambar Sektor',
+                title: 'Pilih atau Unggah Gambar',
                 button: { text: 'Gunakan Gambar Ini' },
+                library: { type: 'image' },
                 multiple: false
             }).on('select', function() {
                 var att = uploader.state().get('selection').first().toJSON();
-                $('#sec-img-input').val(att.url);
-                $('#sec-img-preview').attr('src', att.url);
+                var url = (att.sizes && att.sizes.large && att.sizes.large.url) ? att.sizes.large.url : att.url;
+                $row.find('.fds-media-url-input').first().val(url);
+                fdsSyncMediaRow($row, url, '');
             }).open();
         });
+
+        $(document).on('click', '.fds-media-clear-btn', function(e) {
+            e.preventDefault();
+            var $row = $(this).closest('.fds-media-row');
+            var fb = $(this).data('fallback') || '';
+            $row.find('.fds-media-url-input').first().val('');
+            fdsSyncMediaRow($row, '', fb);
+        });
+
+        $(document).on('input change', '.fds-media-url-input', function() {
+            var $row = $(this).closest('.fds-media-row');
+            var fb = $row.find('.fds-media-clear-btn').first().data('fallback') || '';
+            fdsSyncMediaRow($row, $(this).val(), fb);
+        });
     });
+
+    function fdsAddGalleryRow() {
+        var el = document.getElementById('gal-list');
+        if (!el) return;
+        var div = document.createElement('div');
+        div.className = 'fds-rep-row fds-media-row';
+        div.innerHTML = fdsRowControlsHtml() +
+            '<div style="display:flex;gap:12px;align-items:center;">' +
+                '<div style="width:96px;height:60px;border-radius:6px;border:1px solid #cbd5e1;background:#e2e8f0;overflow:hidden;flex-shrink:0;display:flex;align-items:center;justify-content:center;">' +
+                    '<img class="fds-media-preview" src="" alt="" style="width:100%;height:100%;object-fit:cover;display:none;">' +
+                    '<span class="fds-media-empty" style="font-size:10.5px;color:#64748b;">Kosong</span>' +
+                '</div>' +
+                '<div style="flex:1;display:grid;gap:6px;">' +
+                    '<div style="display:flex;gap:8px;align-items:center;">' +
+                        '<input type="text" class="fds-media-url-input" name="gal_url[]" value="" placeholder="URL Foto (https://...)" style="flex:1;margin:0;">' +
+                        '<button type="button" class="button fds-media-pick-btn">Pilih Foto</button>' +
+                    '</div>' +
+                    '<input type="text" name="gal_caption[]" value="" placeholder="Caption / Keterangan Foto" style="margin:0;">' +
+                '</div>' +
+            '</div>';
+        el.appendChild(div);
+    }
 
     function fdsRemoveRow(btn) {
         var row = btn.closest('.fds-rep-row');
@@ -1591,13 +1856,19 @@ function render_layanan_content_admin_page() {
         var el = document.getElementById('sol-list');
         if (!el) return;
         var div = document.createElement('div');
-        div.className = 'fds-rep-row';
+        div.className = 'fds-rep-row fds-media-row';
         div.innerHTML = fdsRowControlsHtml() +
             '<input type="text" name="sol_name[]" value="" placeholder="Nama Solusi">' +
             '<textarea name="sol_desc[]" rows="2" placeholder="Deskripsi solusi"></textarea>' +
             '<div class="fds-grid-2">' +
                 '<input type="text" name="sol_label[]" value="" placeholder="Teks Tautan (opsional)">' +
                 '<input type="text" name="sol_url[]" value="" placeholder="URL Tautan (opsional)">' +
+            '</div>' +
+            '<div style="display:flex;gap:10px;align-items:center;margin-top:8px;">' +
+                '<img class="fds-media-preview" src="" alt="" style="width:68px;height:44px;object-fit:cover;border-radius:4px;border:1px solid #cbd5e1;background:#e2e8f0;display:none;">' +
+                '<input type="text" class="fds-media-url-input" name="sol_image[]" value="" placeholder="Foto Kartu Solusi (opsional — tampil di 3 kartu foto utama)" style="flex:1;margin:0;">' +
+                '<button type="button" class="button button-small fds-media-pick-btn">Pilih Foto</button>' +
+                '<button type="button" class="button button-small fds-media-clear-btn" data-fallback="" style="color:#dc2626;">Reset</button>' +
             '</div>';
         el.appendChild(div);
     }

@@ -875,7 +875,10 @@ function render_homepage_content_admin_page() {
                                 <img src="<?php echo esc_url(!empty($card['image']) ? $card['image'] : (get_template_directory_uri() . '/public/images/site/hero-1.webp')); ?>" class="card-preview-img" style="width: 100px; height: 60px; object-fit: cover; border-radius: 6px; border: 1px solid #cbd5e1; background: #e2e8f0;">
                                 <div style="flex: 1;">
                                     <input type="hidden" name="fds_card_image[]" class="card-image-input" value="<?php echo esc_attr($card['image'] ?? ''); ?>">
-                                    <button type="button" class="button btn-upload-card-img" style="font-size: 11px; margin-bottom: 6px;">Pilih Gambar</button>
+                                    <div style="display:flex;gap:6px;margin-bottom:6px;">
+                                        <button type="button" class="button btn-upload-card-img" style="font-size: 11px;">Pilih Gambar</button>
+                                        <button type="button" class="button btn-clear-card-img" data-default="<?php echo esc_attr(get_template_directory_uri() . '/public/images/site/hero-1.webp'); ?>" style="font-size: 11px; color: #dc2626;">Reset / Ikut Layanan</button>
+                                    </div>
                                     <input type="text" name="fds_card_image_alt[]" value="<?php echo esc_attr($card['image_alt'] ?? ''); ?>" placeholder="Alt text gambar (SEO)" style="width: 100%; font-size: 11.5px;">
                                 </div>
                             </div>
@@ -998,6 +1001,7 @@ function render_homepage_content_admin_page() {
                                 <div>
                                     <input type="hidden" name="fds_keunggulan_card2_img" class="card-image-input" value="<?php echo esc_attr($c['keunggulan_card2_img']); ?>">
                                     <button type="button" class="button btn-upload-card-img" style="font-size: 11px;">Pilih Logo</button>
+                                    <button type="button" class="button btn-reset-card-img" data-default="<?php echo esc_attr(get_template_directory_uri() . '/public/images/bangga-buatan-indonesia.svg'); ?>" style="font-size: 11px; color: #dc2626; margin-left: 4px;">Reset Default</button>
                                 </div>
                             </div>
                         </div>
@@ -1056,6 +1060,7 @@ function render_homepage_content_admin_page() {
                                     <div>
                                         <input type="hidden" name="fds_keunggulan_card6_img" class="card-image-input" value="<?php echo esc_attr($c['keunggulan_card6_img']); ?>">
                                         <button type="button" class="button btn-upload-card-img" style="font-size: 11px;">Pilih Gambar</button>
+                                        <button type="button" class="button btn-reset-card-img" data-default="<?php echo esc_attr(get_template_directory_uri() . '/public/images/site/about-team.webp'); ?>" style="font-size: 11px; color: #dc2626; margin-left: 4px;">Reset Default</button>
                                     </div>
                                 </div>
                             </div>
@@ -1688,20 +1693,36 @@ function render_homepage_content_admin_page() {
             }).open();
         });
 
-        // Media Uploader untuk Kartu Solusi
+        // Media Uploader untuk Kartu Solusi & Bento Card 2 / 5-6
         $(document).on('click', '.btn-upload-card-img', function(e) {
             e.preventDefault();
-            var parent = $(this).closest('div');
             var imgBox = $(this).closest('div[style*="display: flex"]');
             var customUploader = wp.media({
-                title: 'Pilih atau Unggah Gambar Kartu Solusi',
+                title: 'Pilih atau Unggah Gambar',
                 button: { text: 'Gunakan Gambar Ini' },
+                library: { type: 'image' },
                 multiple: false
             }).on('select', function() {
                 var attachment = customUploader.state().get('selection').first().toJSON();
                 imgBox.find('.card-image-input').val(attachment.url);
                 imgBox.find('.card-preview-img').attr('src', attachment.url);
             }).open();
+        });
+
+        $(document).on('click', '.btn-clear-card-img', function(e) {
+            e.preventDefault();
+            var imgBox = $(this).closest('div[style*="display: flex"]');
+            var defUrl = $(this).data('default') || '';
+            imgBox.find('.card-image-input').val('');
+            if (defUrl) imgBox.find('.card-preview-img').attr('src', defUrl);
+        });
+
+        $(document).on('click', '.btn-reset-card-img', function(e) {
+            e.preventDefault();
+            var imgBox = $(this).closest('div[style*="display: flex"]');
+            var defUrl = $(this).data('default') || '';
+            imgBox.find('.card-image-input').val(defUrl);
+            if (defUrl) imgBox.find('.card-preview-img').attr('src', defUrl);
         });
 
         // Media Uploader untuk Bento Card 1 (Pabrik & Workshop)

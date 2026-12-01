@@ -63,7 +63,8 @@
       $sol_url      = ($raw_sol_url === '#form-penawaran') ? $kontak_form_url : $raw_sol_url;
       $sol_name     = $cln($sol['name'] ?? '');
       $sol_desc     = $cln($sol['desc'] ?? '');
-      $entry        = ['name' => $sol_name, 'desc' => $sol_desc, 'url' => $sol_url];
+      $sol_img      = trim((string) ($sol['image'] ?? ''));
+      $entry        = ['name' => $sol_name, 'desc' => $sol_desc, 'url' => $sol_url, 'image' => $sol_img];
       if ($sol_url !== '' && count($featured_sols) < 3) {
           $featured_sols[] = $entry;
       } else {
@@ -139,7 +140,7 @@
       <div class="fds-photo-cards-3" data-reveal-group data-reveal-step="85" data-reveal-modulo="3">
         @foreach($featured_sols as $fIdx => $fSol)
           @php
-            $card_photo = $sol_photo_map[$fSol['name']] ?? ($gallery_items[$fIdx]['url'] ?? ($vis['story_img'] ?? ''));
+            $card_photo = !empty($fSol['image']) ? $fSol['image'] : ($sol_photo_map[$fSol['name']] ?? ($gallery_items[$fIdx]['url'] ?? ($vis['story_img'] ?? '')));
             $card_num  = str_pad((string) ($fIdx + 1), 2, '0', STR_PAD_LEFT);
           @endphp
           <article class="fds-photo-card">

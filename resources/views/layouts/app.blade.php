@@ -20,8 +20,19 @@
       @if(!empty($lcp_img))
       <link rel="preload" as="image" href="{!! esc_url($lcp_img) !!}" fetchpriority="high">
       @endif
-    @elseif(is_page_template('template-layanan-hub.blade.php'))
-      <link rel="preload" as="image" href="{!! esc_url(get_template_directory_uri() . '/public/images/site/hero-2.webp') !!}" fetchpriority="high">
+    @elseif(is_page_template('template-layanan-hub.blade.php') || is_page('layanan'))
+      @php
+        $hub_lcp_data = function_exists('App\fds_get_layanan_hub_data') ? \App\fds_get_layanan_hub_data() : [];
+        $hub_lcp_vis  = function_exists('App\fds_get_hub_visuals') ? \App\fds_get_hub_visuals($hub_lcp_data) : [];
+        $hub_lcp_url  = !empty($hub_lcp_vis['hero_img']) ? (string) $hub_lcp_vis['hero_img'] : (get_template_directory_uri() . '/public/images/site/hero-2.webp');
+      @endphp
+      <link rel="preload" as="image" href="{!! esc_url($hub_lcp_url) !!}" fetchpriority="high">
+    @elseif(is_page('produk'))
+      @php
+        $pk_lcp = function_exists('App\fds_get_produk_catalog_content') ? \App\fds_get_produk_catalog_content() : [];
+        $pk_lcp_url = !empty($pk_lcp['hero_image']) ? (string) $pk_lcp['hero_image'] : (get_template_directory_uri() . '/public/images/site/hero-1.webp');
+      @endphp
+      <link rel="preload" as="image" href="{!! esc_url($pk_lcp_url) !!}" fetchpriority="high">
     @elseif(is_singular())
       @php
         $sing_thumb = get_the_post_thumbnail_url(get_the_ID(), 'large') ?: get_the_post_thumbnail_url(get_the_ID(), 'full');

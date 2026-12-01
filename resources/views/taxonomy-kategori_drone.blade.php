@@ -117,17 +117,24 @@
     }
     $hero_compare_lbl = 'Bandingkan ' . $term_name;
   }
-  $hero_img = [
+  $hero_img_rel = [
     'agrikultur'   => 'sectors/perkebunan-pertanian.webp',
+    'pertanian'    => 'sectors/perkebunan-pertanian.webp',
     'pemetaan-gis' => 'sectors/perencanaan.webp',
+    'pemetaan'     => 'sectors/perencanaan.webp',
     'kargo'        => 'site/hero-3.webp',
+    'logistik'     => 'site/hero-3.webp',
   ][$term_slug] ?? 'site/hero-1.webp';
+  $hero_img_url = !empty($active_copy['hero_image']) ? (string) $active_copy['hero_image'] : ($img_base . $hero_img_rel);
+  $hero_img_alt = !empty($active_copy['hero_image_alt'])
+      ? (string) $active_copy['hero_image_alt']
+      : ($term_name . ' — ' . (!empty($cat_rules['is_payload']) ? 'Sensor & Payload Pabrikan Mitra Terintegrasi FDS' : 'drone UAV Full Drone Solutions'));
 @endphp
 
 {{-- 1. HERO KATEGORI DRONE (Foto + Brand Teal) --}}
 <section class="fds-cinema-hero">
-  <img src="{!! esc_url($img_base . $hero_img) !!}"
-       alt="{{ $term_name }} — {{ !empty($cat_rules['is_payload']) ? 'Sensor & Payload Pabrikan Mitra Terintegrasi FDS' : 'drone UAV Full Drone Solutions' }}"
+  <img src="{!! esc_url($hero_img_url) !!}"
+       alt="{{ $hero_img_alt }}"
        class="fds-cinema-bg"
        width="1200"
        height="750"

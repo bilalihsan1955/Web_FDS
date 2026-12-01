@@ -255,10 +255,15 @@
         @endif
 
         @if(!empty($usecases_list))
+        @php
+          $uc_custom_img = trim((string) ($drone['usecase_img'] ?? ''));
+          $uc_img_src    = $uc_custom_img !== '' ? $uc_custom_img : $heroSrc;
+          $uc_use_srcset = ($uc_custom_img === '' && $heroSrcset !== '');
+        @endphp
         <div class="fds-story-split fds-story-split--media-left" @if(!empty($gallery)) style="margin-bottom:72px;" @endif>
           <figure class="fds-media-stage" data-aos="fade-up">
-            <img src="{!! esc_url($heroSrc) !!}"
-                 @if($heroSrcset !== '') srcset="{{ $heroSrcset }}" sizes="(max-width: 1024px) 100vw, 640px" @endif
+            <img src="{!! esc_url($uc_img_src) !!}"
+                 @if($uc_use_srcset) srcset="{{ $heroSrcset }}" sizes="(max-width: 1024px) 100vw, 640px" @endif
                  alt="Aplikasi lapangan {{ $cleanDroneName }} {{ $isPayload ? 'pada platform UAV Full Drone Solutions' : '— Full Drone Solutions' }}"
                  loading="lazy"
                  decoding="async"

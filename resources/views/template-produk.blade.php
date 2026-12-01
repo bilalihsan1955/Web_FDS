@@ -188,9 +188,13 @@
 @endphp
 
 {{-- 1. HERO KATALOG PRODUK --}}
+@php
+  $pk_hero_img = !empty($pk['hero_image']) ? (string) $pk['hero_image'] : ($img_base . 'site/hero-1.webp');
+  $pk_hero_alt = !empty($pk['hero_image_alt']) ? (string) $pk['hero_image_alt'] : 'Armada Drone UAV Full Drone Solutions untuk agrikultur, pemetaan, dan kargo';
+@endphp
 <section class="fds-cinema-hero">
-  <img src="{!! esc_url($img_base . 'site/hero-1.webp') !!}"
-       alt="Armada Drone UAV Full Drone Solutions untuk agrikultur, pemetaan, dan kargo"
+  <img src="{!! esc_url($pk_hero_img) !!}"
+       alt="{{ $pk_hero_alt }}"
        class="fds-cinema-bg"
        width="1200"
        height="750"

@@ -92,6 +92,8 @@ function fds_get_produk_catalog_defaults(): array {
         'hero_badge'         => 'Katalog Produk FDS · PT Karya Solusi Angkasa',
         'hero_title'         => 'Armada Drone UAV Indonesia & Ekosistem Sensor Integrasi.',
         'hero_desc'          => 'Seluruh lini wahana drone UAV dirancang dan dirakit oleh PT Karya Solusi Angkasa di Sleman, Yogyakarta dengan software FDS Station, dilengkapi pilihan sensor dan kamera dari pabrikan mitra resmi.',
+        'hero_image'         => '',
+        'hero_image_alt'     => 'Armada Drone UAV Full Drone Solutions untuk agrikultur, pemetaan, dan kargo',
         'hero_cta1_text'     => 'Minta Penawaran Resmi',
         'hero_cta1_url'      => '/kontak/?produk=armada-uav-fds#hubungi-form',
         'hero_cta2_text'     => 'Bandingkan Spesifikasi',
@@ -241,7 +243,7 @@ function fds_get_produk_catalog_content(bool $fresh = false): array {
     $merged = array_merge($defaults, $saved);
 
     $scalar_keys = [
-        'hero_badge', 'hero_title', 'hero_desc', 'hero_cta1_text', 'hero_cta1_url',
+        'hero_badge', 'hero_title', 'hero_desc', 'hero_image_alt', 'hero_cta1_text', 'hero_cta1_url',
         'hero_cta2_text', 'hero_cta2_url', 'nav_agri_label', 'nav_pemetaan_label', 'nav_kargo_label',
         'cat_agri_badge', 'cat_agri_title', 'cat_agri_desc', 'cat_agri_link_text',
         'cat_pemetaan_badge', 'cat_pemetaan_title', 'cat_pemetaan_desc', 'cat_pemetaan_link_text',
@@ -251,6 +253,7 @@ function fds_get_produk_catalog_content(bool $fresh = false): array {
         'cta_label', 'cta_title', 'cta_desc', 'cta_primary_text', 'cta_primary_url', 'cta_secondary_text',
         'seo_title', 'seo_desc', 'schema_name', 'schema_desc',
     ];
+    $merged['hero_image'] = esc_url_raw(trim((string) ($merged['hero_image'] ?? '')));
     foreach ($scalar_keys as $k) {
         if (str_ends_with($k, '_url')) {
             $merged[$k] = trim((string) ($merged[$k] ?? ''));
@@ -614,9 +617,10 @@ function fds_get_kategori_drone_catalog_content(string $term_slug, ?object $term
         $merged['subtitle'] = $term_desc;
     }
 
-    foreach (['headline', 'subtitle', 'cta_kontak_label', 'guide_title', 'seo_title', 'seo_desc'] as $k) {
+    foreach (['headline', 'subtitle', 'hero_image_alt', 'cta_kontak_label', 'guide_title', 'seo_title', 'seo_desc'] as $k) {
         $merged[$k] = fds_produk_clean_text($merged[$k] ?? '');
     }
+    $merged['hero_image'] = esc_url_raw(trim((string) ($merged['hero_image'] ?? '')));
 
     $merged['cta_kontak_url'] = trim((string) ($merged['cta_kontak_url'] ?? ''));
     if ($merged['cta_kontak_url'] === '') {
@@ -873,6 +877,12 @@ add_action('admin_menu', function () {
     );
 }, 30);
 
+add_action('admin_enqueue_scripts', function ($hook) {
+    if (is_string($hook) && strpos($hook, 'fds-produk-content') !== false) {
+        wp_enqueue_media();
+    }
+});
+
 add_action('add_meta_boxes_page', function ($post) {
     $slug = $post ? ($post->post_name ?? '') : '';
     if (in_array($slug, ['produk', 'bandingkan'], true)) {
@@ -1099,6 +1109,8 @@ function fds_handle_produk_admin_post(string $active_tab, array $tabs): array {
             'hero_badge'             => $unslash_txt('hero_badge'),
             'hero_title'             => $unslash_txt('hero_title'),
             'hero_desc'              => $unslash_area('hero_desc'),
+            'hero_image'             => esc_url_raw(trim(wp_unslash((string) ($_POST['hero_image'] ?? '')))),
+            'hero_image_alt'         => $unslash_txt('hero_image_alt'),
             'hero_cta1_text'         => $unslash_txt('hero_cta1_text'),
             'hero_cta1_url'          => fds_produk_sanitize_url($_POST['hero_cta1_url'] ?? ''),
             'hero_cta2_text'         => $unslash_txt('hero_cta2_text'),
@@ -1172,6 +1184,8 @@ function fds_handle_produk_admin_post(string $active_tab, array $tabs): array {
         $save_data = [
             'headline'         => $unslash_txt('headline'),
             'subtitle'         => $unslash_area('subtitle'),
+            'hero_image'       => esc_url_raw(trim(wp_unslash((string) ($_POST['hero_image'] ?? '')))),
+            'hero_image_alt'   => $unslash_txt('hero_image_alt'),
             'cta_kontak_label' => $unslash_txt('cta_kontak_label'),
             'cta_kontak_url'   => fds_produk_sanitize_url($_POST['cta_kontak_url'] ?? ''),
             'guide_title'      => $unslash_txt('guide_title'),
@@ -1394,8 +1408,32 @@ function render_produk_content_admin_page(): void {
                 </div>
 
                 <!-- 1. HERO KATALOG -->
+                <?php
+                $pk_hero_default = get_template_directory_uri() . '/public/images/site/hero-1.webp';
+                $pk_hero_val     = (string) ($data['hero_image'] ?? '');
+                $pk_hero_prev    = $pk_hero_val !== '' ? $pk_hero_val : $pk_hero_default;
+                ?>
                 <div class="fds-pk-card">
                     <h3>1. Hero Katalog (/produk/)</h3>
+                    <div class="fds-pk-media-row" style="display:flex;gap:14px;align-items:center;margin:0 0 14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px;">
+                        <div style="width:128px;height:74px;border-radius:6px;border:1px solid #cbd5e1;background:#e2e8f0;overflow:hidden;flex-shrink:0;">
+                            <img class="fds-pk-media-prev" src="<?php echo esc_url($pk_hero_prev); ?>" alt="" style="width:100%;height:100%;object-fit:cover;">
+                        </div>
+                        <div style="flex:1;display:grid;gap:8px;">
+                            <div class="fds-pk-field" style="margin:0;">
+                                <label>Gambar Background Hero Katalog (/produk/)</label>
+                                <div style="display:flex;gap:8px;align-items:center;">
+                                    <input type="text" class="fds-pk-media-input" name="hero_image" value="<?php echo esc_attr($pk_hero_val); ?>" placeholder="Kosongkan untuk default tema, atau pilih gambar dari Media Library" style="flex:1;">
+                                    <button type="button" class="button fds-pk-media-pick">Pilih / Unggah</button>
+                                    <button type="button" class="button fds-pk-media-clear" data-fallback="<?php echo esc_attr($pk_hero_default); ?>" style="color:#dc2626;">Reset</button>
+                                </div>
+                            </div>
+                            <div class="fds-pk-field" style="margin:0;">
+                                <label>Alt Text Gambar Hero (SEO)</label>
+                                <input type="text" name="hero_image_alt" value="<?php echo esc_attr((string) ($data['hero_image_alt'] ?? '')); ?>" placeholder="Armada Drone UAV Full Drone Solutions">
+                            </div>
+                        </div>
+                    </div>
                     <div class="fds-pk-field">
                         <label>Badge Label Atas</label>
                         <input type="text" name="hero_badge" value="<?php echo esc_attr($data['hero_badge']); ?>">
@@ -1687,8 +1725,40 @@ function render_produk_content_admin_page(): void {
 
             <?php elseif ($meta['kind'] === 'kat'): ?>
                 <!-- HALAMAN ARSIP KATEGORI DRONE -->
+                <?php
+                $kat_hero_map = [
+                    'agrikultur'   => 'sectors/perkebunan-pertanian.webp',
+                    'pertanian'    => 'sectors/perkebunan-pertanian.webp',
+                    'pemetaan-gis' => 'sectors/perencanaan.webp',
+                    'pemetaan'     => 'sectors/perencanaan.webp',
+                    'kargo'        => 'site/hero-3.webp',
+                    'logistik'     => 'site/hero-3.webp',
+                ];
+                $kat_hero_default = get_template_directory_uri() . '/public/images/' . ($kat_hero_map[(string) ($meta['slug'] ?? '')] ?? 'site/hero-1.webp');
+                $kat_hero_val     = (string) ($data['hero_image'] ?? '');
+                $kat_hero_prev    = $kat_hero_val !== '' ? $kat_hero_val : $kat_hero_default;
+                ?>
                 <div class="fds-pk-card">
                     <h3>1. Hero Kategori (/kategori-drone/<?php echo esc_html($meta['slug']); ?>/)</h3>
+                    <div class="fds-pk-media-row" style="display:flex;gap:14px;align-items:center;margin:0 0 14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px;">
+                        <div style="width:128px;height:74px;border-radius:6px;border:1px solid #cbd5e1;background:#e2e8f0;overflow:hidden;flex-shrink:0;">
+                            <img class="fds-pk-media-prev" src="<?php echo esc_url($kat_hero_prev); ?>" alt="" style="width:100%;height:100%;object-fit:cover;">
+                        </div>
+                        <div style="flex:1;display:grid;gap:8px;">
+                            <div class="fds-pk-field" style="margin:0;">
+                                <label>Gambar Background Hero Kategori</label>
+                                <div style="display:flex;gap:8px;align-items:center;">
+                                    <input type="text" class="fds-pk-media-input" name="hero_image" value="<?php echo esc_attr($kat_hero_val); ?>" placeholder="Kosongkan untuk default tema, atau pilih gambar dari Media Library" style="flex:1;">
+                                    <button type="button" class="button fds-pk-media-pick">Pilih / Unggah</button>
+                                    <button type="button" class="button fds-pk-media-clear" data-fallback="<?php echo esc_attr($kat_hero_default); ?>" style="color:#dc2626;">Reset</button>
+                                </div>
+                            </div>
+                            <div class="fds-pk-field" style="margin:0;">
+                                <label>Alt Text Gambar Hero (SEO)</label>
+                                <input type="text" name="hero_image_alt" value="<?php echo esc_attr((string) ($data['hero_image_alt'] ?? '')); ?>" placeholder="Deskripsi singkat gambar hero kategori">
+                            </div>
+                        </div>
+                    </div>
                     <div class="fds-pk-field">
                         <label>Headline Utama (H1)</label>
                         <input type="text" name="headline" value="<?php echo esc_attr($data['headline']); ?>">
@@ -2158,6 +2228,38 @@ function render_produk_content_admin_page(): void {
     </div>
 
     <script>
+    jQuery(document).ready(function($) {
+        $(document).on('click', '.fds-pk-media-pick', function(e) {
+            e.preventDefault();
+            if (typeof wp === 'undefined' || !wp.media) return;
+            var $row = $(this).closest('.fds-pk-media-row');
+            var frame = wp.media({
+                title: 'Pilih Gambar Hero',
+                button: { text: 'Gunakan Gambar Ini' },
+                library: { type: 'image' },
+                multiple: false
+            }).on('select', function() {
+                var att = frame.state().get('selection').first().toJSON();
+                var url = (att.sizes && att.sizes.large && att.sizes.large.url) ? att.sizes.large.url : att.url;
+                $row.find('.fds-pk-media-input').first().val(url);
+                $row.find('.fds-pk-media-prev').first().attr('src', url);
+            }).open();
+        });
+        $(document).on('click', '.fds-pk-media-clear', function(e) {
+            e.preventDefault();
+            var $row = $(this).closest('.fds-pk-media-row');
+            var fb = $(this).data('fallback') || '';
+            $row.find('.fds-pk-media-input').first().val('');
+            if (fb) $row.find('.fds-pk-media-prev').first().attr('src', fb);
+        });
+        $(document).on('input change', '.fds-pk-media-input', function() {
+            var $row = $(this).closest('.fds-pk-media-row');
+            var val = $.trim($(this).val());
+            var fb = $row.find('.fds-pk-media-clear').first().data('fallback') || '';
+            if (val || fb) $row.find('.fds-pk-media-prev').first().attr('src', val || fb);
+        });
+    });
+
     function fdsPkRemoveRow(btn) {
         var row = btn.closest('.fds-pk-row');
         if (row) row.remove();

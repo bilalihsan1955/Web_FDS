@@ -654,6 +654,11 @@ function render_drone_pure_form_metabox($post) {
     $brosur_url         = get_post_meta($post->ID, 'drone_brosur_url', true);
     $video_url          = get_post_meta($post->ID, 'drone_video_url', true);
     $specs_img_url      = get_post_meta($post->ID, 'drone_specs_img', true);
+    $hero_media_now     = fds_get_drone_hero_media((int) $post->ID);
+    $hero_img_url       = trim((string) get_post_meta($post->ID, 'drone_hero_img', true));
+    $hero_img_preview   = $hero_img_url !== '' ? $hero_img_url : (string) ($hero_media_now['url'] ?? '');
+    $usecase_img_url    = trim((string) get_post_meta($post->ID, 'drone_usecase_img', true));
+    $usecase_img_prev   = $usecase_img_url !== '' ? $usecase_img_url : $hero_img_preview;
 
     // 4 Key Stats Bar (Tanpa fallback paksa agar bisa dikosongkan sepenuhnya)
     $stat1_num          = get_post_meta($post->ID, 'drone_stat1_num', true);
@@ -760,6 +765,27 @@ function render_drone_pure_form_metabox($post) {
                 </span>
             </div>
             <a href="<?php echo esc_url($cat_admin_url); ?>" style="font-size:11.5px;font-weight:600;color:#0a555c;text-decoration:none;">Atur Jenis &amp; Visibilitas di Kategori Drone &rarr;</a>
+        </div>
+
+        <div class="fds-field" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:14px 16px;margin-bottom:16px;">
+            <label style="font-size:13px;font-weight:700;color:#0f172a;display:block;margin-bottom:4px;">
+                🖼️ Foto Utama / Background Hero Produk &amp; Kartu Katalog
+            </label>
+            <span class="fds-subtext" style="margin:0 0 12px 0;">Foto ini tampil sebagai background Hero di halaman detail produk sekaligus foto Kartu Katalog (<code>/produk/</code> &amp; <code>/kategori-drone/*</code>). Memilih foto dari Media Library otomatis menyinkronkan Featured Image.</span>
+            <div style="display:flex;gap:14px;align-items:center;">
+                <div style="width:140px;height:86px;border-radius:6px;overflow:hidden;background:#e2e8f0;border:1px solid #cbd5e1;flex-shrink:0;display:flex;align-items:center;justify-content:center;">
+                    <img id="fds_hero_img_preview" src="<?php echo esc_url($hero_img_preview); ?>" alt="" style="width:100%;height:100%;object-fit:cover;<?php echo $hero_img_preview !== '' ? '' : 'display:none;'; ?>">
+                </div>
+                <div style="flex:1;display:grid;gap:8px;">
+                    <input type="hidden" id="fds_hero_img_id" name="drone_hero_img_id" value="0">
+                    <input type="hidden" id="fds_hero_img_cleared" name="drone_hero_img_cleared" value="0">
+                    <div style="display:flex;gap:8px;align-items:center;">
+                        <input type="text" id="fds_hero_img_url" name="drone_hero_img" value="<?php echo esc_attr($hero_img_url); ?>" placeholder="Kosongkan untuk pakai Featured Image / default, atau pilih gambar..." style="flex:1;">
+                        <button type="button" id="fds_upload_hero_btn" class="button button-secondary" style="white-space:nowrap;font-weight:600;">📷 Pilih / Unggah Foto Hero</button>
+                        <button type="button" id="fds_remove_hero_btn" class="button" data-fallback="<?php echo esc_attr((string) ($hero_media_now['local_fallback'] ?? '')); ?>" style="color:#dc2626;">Reset</button>
+                    </div>
+                </div>
+            </div>
         </div>
 
         <div class="fds-field">
@@ -945,6 +971,25 @@ function render_drone_pure_form_metabox($post) {
     <!-- 4. KASUS PENGGUNAAN & TARGET PENGGUNA -->
     <div class="fds-section-card">
         <div class="fds-section-title">🎯 4. Target Pengguna & Kasus Penggunaan (Use Cases)</div>
+
+        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:14px 16px;margin-bottom:16px;">
+            <label style="font-size:13px;font-weight:700;color:#0f172a;display:block;margin-bottom:4px;">
+                🖼️ Foto Section Aplikasi &amp; Use-Cases (Opsional)
+            </label>
+            <span class="fds-subtext" style="margin:0 0 12px 0;">Foto besar di samping kiri daftar target pengguna pada halaman detail. Kosongkan jika ingin memakai Foto Hero di atas.</span>
+            <div style="display:flex;gap:14px;align-items:center;">
+                <div style="width:140px;height:86px;border-radius:6px;overflow:hidden;background:#e2e8f0;border:1px solid #cbd5e1;flex-shrink:0;display:flex;align-items:center;justify-content:center;">
+                    <img id="fds_usecase_img_preview" src="<?php echo esc_url($usecase_img_prev); ?>" alt="" style="width:100%;height:100%;object-fit:cover;<?php echo $usecase_img_prev !== '' ? '' : 'display:none;'; ?>">
+                </div>
+                <div style="flex:1;">
+                    <div style="display:flex;gap:8px;align-items:center;">
+                        <input type="text" id="fds_usecase_img_url" name="drone_usecase_img" value="<?php echo esc_attr($usecase_img_url); ?>" placeholder="Kosongkan untuk ikut Foto Hero, atau pilih foto lapangan berbeda..." style="flex:1;">
+                        <button type="button" id="fds_upload_usecase_btn" class="button button-secondary" style="white-space:nowrap;font-weight:600;">📷 Pilih Foto</button>
+                        <button type="button" id="fds_remove_usecase_btn" class="button" data-fallback="<?php echo esc_attr($hero_img_preview); ?>" style="color:#dc2626;">Reset</button>
+                    </div>
+                </div>
+            </div>
+        </div>
         
         <div class="fds-uc-card">
             <h5>Target 1</h5>
@@ -1127,6 +1172,81 @@ function render_drone_pure_form_metabox($post) {
             $('#drone_brosur_url').val('');
         });
 
+        // Media Uploader untuk Foto Hero Utama Produk
+        $('#fds_upload_hero_btn').on('click', function(e) {
+            e.preventDefault();
+            var heroUploader = wp.media({
+                title: 'Pilih atau Unggah Foto Hero & Kartu Produk',
+                button: { text: 'Gunakan Foto Ini' },
+                library: { type: 'image' },
+                multiple: false
+            }).on('select', function() {
+                var att = heroUploader.state().get('selection').first().toJSON();
+                $('#fds_hero_img_url').val(att.url);
+                $('#fds_hero_img_id').val(att.id || 0);
+                $('#fds_hero_img_cleared').val('0');
+                $('#fds_hero_img_preview').attr('src', att.url).show();
+            }).open();
+        });
+
+        $('#fds_remove_hero_btn').on('click', function(e) {
+            e.preventDefault();
+            var fb = $(this).data('fallback') || '';
+            $('#fds_hero_img_url').val('');
+            $('#fds_hero_img_id').val('0');
+            $('#fds_hero_img_cleared').val('1');
+            if (fb) {
+                $('#fds_hero_img_preview').attr('src', fb).show();
+            } else {
+                $('#fds_hero_img_preview').attr('src', '').hide();
+            }
+        });
+
+        $('#fds_hero_img_url').on('input change', function() {
+            var val = $.trim($(this).val());
+            $('#fds_hero_img_id').val('0');
+            $('#fds_hero_img_cleared').val(val === '' ? '1' : '0');
+            if (val !== '') {
+                $('#fds_hero_img_preview').attr('src', val).show();
+            }
+        });
+
+        // Media Uploader untuk Foto Section Aplikasi & Use-Cases
+        $('#fds_upload_usecase_btn').on('click', function(e) {
+            e.preventDefault();
+            var ucUploader = wp.media({
+                title: 'Pilih atau Unggah Foto Section Aplikasi & Use-Cases',
+                button: { text: 'Gunakan Foto Ini' },
+                library: { type: 'image' },
+                multiple: false
+            }).on('select', function() {
+                var att = ucUploader.state().get('selection').first().toJSON();
+                var url = (att.sizes && att.sizes.large && att.sizes.large.url) ? att.sizes.large.url : att.url;
+                $('#fds_usecase_img_url').val(url);
+                $('#fds_usecase_img_preview').attr('src', url).show();
+            }).open();
+        });
+
+        $('#fds_remove_usecase_btn').on('click', function(e) {
+            e.preventDefault();
+            var fb = $(this).data('fallback') || '';
+            $('#fds_usecase_img_url').val('');
+            if (fb) {
+                $('#fds_usecase_img_preview').attr('src', fb).show();
+            } else {
+                $('#fds_usecase_img_preview').attr('src', '').hide();
+            }
+        });
+
+        $('#fds_usecase_img_url').on('input change', function() {
+            var val = $.trim($(this).val());
+            var fb = $('#fds_remove_usecase_btn').data('fallback') || '';
+            var showUrl = val !== '' ? val : fb;
+            if (showUrl !== '') {
+                $('#fds_usecase_img_preview').attr('src', showUrl).show();
+            }
+        });
+
         // Media Uploader untuk Foto Spesifikasi Drone (PNG)
         $('#fds_upload_specs_btn').on('click', function(e) {
             e.preventDefault();
@@ -1214,6 +1334,27 @@ function fds_save_post_drone_handler($post_id) {
     if (!current_user_can('edit_post', $post_id)) return;
 
     $is_saving = true;
+
+    // Simpan Foto Hero Produk & Sinkronkan Featured Image bila dipilih dari Media Library
+    if (isset($_POST['drone_hero_img'])) {
+        $hero_url_post = esc_url_raw(trim(wp_unslash((string) $_POST['drone_hero_img'])));
+        $hero_att_id   = absint($_POST['drone_hero_img_id'] ?? 0);
+        $hero_cleared  = (string) ($_POST['drone_hero_img_cleared'] ?? '0');
+        if ($hero_url_post !== '') {
+            update_post_meta($post_id, 'drone_hero_img', $hero_url_post);
+            if ($hero_att_id > 0) {
+                set_post_thumbnail($post_id, $hero_att_id);
+            }
+        } elseif ($hero_cleared === '1') {
+            delete_post_meta($post_id, 'drone_hero_img');
+        }
+    }
+
+    // Simpan Foto Section Use Cases Produk
+    if (isset($_POST['drone_usecase_img'])) {
+        $uc_img_post = esc_url_raw(trim(wp_unslash((string) $_POST['drone_usecase_img'])));
+        update_post_meta($post_id, 'drone_usecase_img', $uc_img_post);
+    }
 
     // Simpan Foto Spesifikasi Drone
     if (isset($_POST['drone_specs_img'])) {
@@ -3044,9 +3185,16 @@ if (!function_exists('\App\fds_get_drone_hero_media')) {
             return stripos($url, 'unsplash.com') !== false || stripos($url, 'DELFRO.png') !== false;
         };
 
+        $customHeroImg = trim((string) (get_post_meta($preview_id, 'drone_hero_img', true) ?: get_post_meta($post_id, 'drone_hero_img', true)));
+
         $heroSrc    = '';
         $isFeatured = false;
-        if (!$is_banned($featuredImg)) {
+        if (!$is_banned($customHeroImg)) {
+            $heroSrc = $customHeroImg;
+            if ($thumb_id > 0 && $featuredImg && $featuredImg === $customHeroImg) {
+                $isFeatured = true;
+            }
+        } elseif (!$is_banned($featuredImg)) {
             $heroSrc    = (string) $featuredImg;
             $isFeatured = true;
         } else {
@@ -3537,6 +3685,7 @@ if (!function_exists('\App\fds_get_drone_detail_data')) {
             'hero_url'           => $heroMedia['url'],
             'hero_srcset'        => $heroMedia['srcset'],
             'specs_img'          => $specs_img,
+            'usecase_img'        => trim((string) $get_meta('drone_usecase_img')),
             'card_payload_label' => $card_payload_label,
             'card_payload'       => $card_payload,
             'card_metric_label'  => $card_metric_label,

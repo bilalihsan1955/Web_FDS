@@ -34,20 +34,29 @@
   $intro_paras = $hub['intro_paragraphs'] ?? [];
   $lead_intro  = !empty($intro_paras[0]) ? $cln($intro_paras[0]) : $cln($hub['hero_summary'] ?? '');
 
-  $hub_gallery = [
-      ['url' => $img_base . 'sectors/pertambangan.webp', 'caption' => 'Akuisisi Drone LiDAR Sektor Pertambangan'],
-      ['url' => $img_base . 'site/hero-2.webp', 'caption' => 'Pemetaan Koridor Fixed-Wing VTOL DELTAV'],
-      ['url' => $img_base . 'sectors/perkebunan-pertanian.webp', 'caption' => 'Aplikasi & Pencitraan Perkebunan Presisi'],
-      ['url' => $img_base . 'sectors/energi-infrastruktur.webp', 'caption' => 'Inspeksi Infrastruktur Energi & Utilitas'],
-      ['url' => $img_base . 'site/workshop-deltav.webp', 'caption' => 'Perakitan & Kalibrasi Workshop Sleman'],
-      ['url' => $img_base . 'site/about-team.webp', 'caption' => 'Tim Teknis & Pilot Bersertifikat FDS'],
-  ];
+  $hub_vis = function_exists('App\fds_get_hub_visuals')
+      ? \App\fds_get_hub_visuals($hub)
+      : [
+          'hero_img'  => $img_base . 'site/hero-2.webp',
+          'hero_alt'  => 'Solusi Layanan UAV & Pemetaan Geospasial Full Drone Solutions',
+          'story_img' => $img_base . 'site/workshop-deltav.webp',
+          'story_alt' => 'Ekosistem Manufaktur dan Layanan UAV Full Drone Solutions',
+          'gallery'   => [
+              ['url' => $img_base . 'sectors/pertambangan.webp', 'caption' => 'Akuisisi Drone LiDAR Sektor Pertambangan'],
+              ['url' => $img_base . 'site/hero-2.webp', 'caption' => 'Pemetaan Koridor Fixed-Wing VTOL DELTAV'],
+              ['url' => $img_base . 'sectors/perkebunan-pertanian.webp', 'caption' => 'Aplikasi & Pencitraan Perkebunan Presisi'],
+              ['url' => $img_base . 'sectors/energi-infrastruktur.webp', 'caption' => 'Inspeksi Infrastruktur Energi & Utilitas'],
+              ['url' => $img_base . 'site/workshop-deltav.webp', 'caption' => 'Perakitan & Kalibrasi Workshop Sleman'],
+              ['url' => $img_base . 'site/about-team.webp', 'caption' => 'Tim Teknis & Pilot Bersertifikat FDS'],
+          ],
+      ];
+  $hub_gallery = $hub_vis['gallery'] ?? [];
 @endphp
 
 {{-- 1. HERO HUB LAYANAN --}}
 <section class="fds-cinema-hero">
-  <img src="{!! esc_url($img_base . 'site/hero-2.webp') !!}"
-       alt="Solusi Layanan UAV & Pemetaan Geospasial Full Drone Solutions"
+  <img src="{!! esc_url($hub_vis['hero_img'] ?? ($img_base . 'site/hero-2.webp')) !!}"
+       alt="{{ $cln($hub_vis['hero_alt'] ?? 'Solusi Layanan UAV & Pemetaan Geospasial Full Drone Solutions') }}"
        class="fds-cinema-bg"
        width="1200"
        height="750"
@@ -79,7 +88,7 @@
         <p class="fds-lead">{{ $lead_intro }}</p>
       </div>
       <figure class="fds-media-stage" data-aos="fade-up" data-aos-delay="90">
-        <img src="{!! esc_url($img_base . 'site/workshop-deltav.webp') !!}" alt="Ekosistem Manufaktur dan Layanan UAV Full Drone Solutions" loading="lazy" decoding="async" width="1200" height="750">
+        <img src="{!! esc_url($hub_vis['story_img'] ?? ($img_base . 'site/workshop-deltav.webp')) !!}" alt="{{ $cln($hub_vis['story_alt'] ?? 'Ekosistem Manufaktur dan Layanan UAV Full Drone Solutions') }}" loading="lazy" decoding="async" width="1200" height="750">
       </figure>
     </div>
   </div>

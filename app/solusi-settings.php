@@ -211,10 +211,13 @@ function fds_get_solusi_data() {
             $raw_link_text = trim((string) ($c['link_text'] ?? ''));
             $link_text     = $raw_link_text !== '' ? $raw_link_text : ($cards_customized ? '' : 'Pelajari solusi sektor');
 
+            $raw_card_img = trim((string) ($c['image'] ?? ''));
+            $resolved_img = $raw_card_img !== '' ? $raw_card_img : (string) ($matched_sector['image'] ?? '');
+
             $normalized_cards[] = [
                 'num'       => $num,
                 'slug'      => $slug,
-                'image'     => (string) ($c['image'] ?? ($matched_sector['image'] ?? '')),
+                'image'     => $resolved_img,
                 'image_alt' => $image_alt,
                 'title'     => $card_title,
                 'desc'      => $card_desc,
