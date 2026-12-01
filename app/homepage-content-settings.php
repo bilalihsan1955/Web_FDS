@@ -65,13 +65,13 @@ function fds_get_default_layanan_items() {
         [
             'title' => 'Produsen Drone Pertanian & Sprayer FERTO (TKDN 60,74%)',
             'desc'  => 'Manufaktur resmi drone pertanian sprayer dan granule spreader pupuk kapasitas 5L–50L dengan sertifikasi TKDN + BMP 60,74% (seri FERTO) serta SNI 9199:2023 pada FERTO 15 & FERTO 22.',
-            'url'   => home_url('/kategori-drone/agrikultur/'),
+            'url'   => fds_get_drone_category_url('agri'),
             'group' => 'Produsen UAV',
         ],
         [
             'title' => 'Produsen Drone Pemetaan, Logistik & Surveillance',
             'desc'  => 'Perakitan UAV Fixed-Wing VTOL DELTAV jangkauan 60 km untuk mapping luas, drone kargo logistik DELFRO, serta drone surveillance kamera optik dan termal inframerah untuk patroli dan inspeksi malam.',
-            'url'   => home_url('/kategori-drone/pemetaan-gis/'),
+            'url'   => fds_get_drone_category_url('mapping'),
             'group' => 'Produsen UAV',
         ],
         [
@@ -111,13 +111,13 @@ function fds_resolve_legacy_layanan_item_url(string $title, string $raw_url): st
         return home_url('/layanan/pertambangan/');
     }
     if (str_contains($lower, 'kebun') || str_contains($lower, 'tani') || str_contains($lower, 'ferto')) {
-        return home_url('/kategori-drone/agrikultur/');
+        return fds_get_drone_category_url('agri');
     }
     if (str_contains($lower, 'deltav') || str_contains($lower, 'pemetaan') || str_contains($lower, 'surveillance')) {
-        return home_url('/kategori-drone/pemetaan-gis/');
+        return fds_get_drone_category_url('mapping');
     }
     if (str_contains($lower, 'delfro') || str_contains($lower, 'kargo') || str_contains($lower, 'logistik')) {
-        return home_url('/kategori-drone/kargo/');
+        return fds_get_drone_category_url('cargo');
     }
     return home_url('/layanan/');
 }
@@ -141,6 +141,9 @@ function fds_get_layanan_items() {
                 $resolved_url  = $items_customized
                     ? ($raw_url !== '' ? $raw_url : home_url('/layanan/'))
                     : fds_resolve_legacy_layanan_item_url($decoded_title, $raw_url);
+                if (function_exists(__NAMESPACE__ . '\\fds_normalize_drone_link')) {
+                    $resolved_url = fds_normalize_drone_link($resolved_url);
+                }
                 $items[] = [
                     'title' => $decoded_title,
                     'desc'  => $decoded_desc,

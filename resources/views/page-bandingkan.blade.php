@@ -932,17 +932,21 @@
           </p>
 
           <div class="flex flex-wrap gap-2.5 justify-center">
-            <a href="${escapeHtml(KONTAK_URL_BASE)}?produk=${encodeURIComponent(drone.slug || '')}#hubungi-form" class="group inline-flex items-center justify-center gap-1.5 min-h-[44px] bg-[#0f808a] hover:bg-[#0a555c] text-white text-[13px] sm:text-[14px] font-semibold px-5 py-2.5 rounded-full transition-all shadow-sm leading-none">
+            <a data-fds-href="${escapeHtml(KONTAK_URL_BASE)}?produk=${encodeURIComponent(drone.slug || '')}#hubungi-form" class="group inline-flex items-center justify-center gap-1.5 min-h-[44px] bg-[#0f808a] hover:bg-[#0a555c] text-white text-[13px] sm:text-[14px] font-semibold px-5 py-2.5 rounded-full transition-all shadow-sm leading-none">
               <span>${escapeHtml(BK_UI.slot_offer_btn)}</span>
               <svg class="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6h12v12"/><path d="M6 18 18 6"/></svg>
             </a>
-            <a href="${escapeHtml(drone.url || '#')}" class="group inline-flex items-center justify-center gap-1.5 min-h-[44px] bg-white hover:bg-black/5 text-[#1d1d1f] text-[13px] sm:text-[14px] font-semibold px-5 py-2.5 rounded-full transition-all border border-black/10 shadow-sm leading-none">
+            <a data-fds-href="${escapeHtml(drone.url || '#')}" class="group inline-flex items-center justify-center gap-1.5 min-h-[44px] bg-white hover:bg-black/5 text-[#1d1d1f] text-[13px] sm:text-[14px] font-semibold px-5 py-2.5 rounded-full transition-all border border-black/10 shadow-sm leading-none">
               <span>${escapeHtml(BK_UI.slot_detail_btn)}</span>
               <svg class="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6h12v12"/><path d="M6 18 18 6"/></svg>
             </a>
           </div>
         </div>
       `;
+      container.querySelectorAll('a[data-fds-href]').forEach((linkEl) => {
+        linkEl.setAttribute('href', linkEl.getAttribute('data-fds-href') || '#');
+        linkEl.removeAttribute('data-fds-href');
+      });
     }
   }
 

@@ -166,7 +166,7 @@ function fds_run_theme_auto_provision() {
                 'desc'       => 'Pesawat sayap tetap VTOL jangkauan 60 km untuk pemetaan ortofoto skala luas, dan drone modular dengan sensor termal untuk inspeksi transmisi 150 kV.',
                 'img'        => $site_img_uri . '/hero-2.webp',
                 'btn1_text'  => 'Pelajari DELTAV',
-                'btn1_url'   => home_url('/drone/deltav/'),
+                'btn1_url'   => function_exists(__NAMESPACE__ . '\\fds_get_drone_url') ? fds_get_drone_url('deltav') : home_url('/drone/deltav/'),
                 'btn2_text'  => 'Bandingkan Model',
                 'btn2_url'   => home_url('/bandingkan/'),
             ],

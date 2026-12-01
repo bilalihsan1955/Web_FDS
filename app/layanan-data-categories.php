@@ -204,8 +204,8 @@ function fds_get_default_layanan_categories(): array {
             ],
             'sector_links' => ['pertambangan', 'kehutanan-lingkungan', 'energi-infrastruktur', 'perencanaan', 'bencana-lingkungan'],
             'reading_links' => [
-                ['label' => 'Platform Fixed-Wing VTOL DELTAV (Jelajah 60 km)', 'url' => home_url('/drone/deltav/')],
-                ['label' => 'Platform UAV MULTIPURPOSE untuk Pemetaan & Inspeksi', 'url' => home_url('/drone/multipurpose/')],
+                ['label' => 'Platform Fixed-Wing VTOL DELTAV (Jelajah 60 km)', 'url' => fds_get_drone_url('deltav')],
+                ['label' => 'Platform UAV MULTIPURPOSE untuk Pemetaan & Inspeksi', 'url' => fds_get_drone_url('multipurpose')],
                 ['label' => 'Layanan Spesifik Sektor: Jasa Survey LiDAR Tambang', 'url' => home_url('/layanan/pertambangan/')],
                 ['label' => 'Komponen Biaya Survei LiDAR di Indonesia (Artikel)', 'slug' => 'biaya-survei-lidar-indonesia'],
                 ['label' => 'Panduan Teknis LiDAR untuk Tambang: Manfaat & Metode', 'slug' => 'lidar-untuk-tambang-manfaat-metode'],
@@ -443,8 +443,8 @@ function fds_get_default_layanan_categories(): array {
             'reading_links' => [
                 ['label' => 'Solusi Sektor: Perkebunan, Sawit & Pertanian Presisi', 'url' => home_url('/layanan/perkebunan-pertanian/')],
                 ['label' => 'Solusi Sektor: Kehutanan, Biomassa & Karbon Hutan', 'url' => home_url('/layanan/kehutanan-lingkungan/')],
-                ['label' => 'Lini Drone Sprayer Pertanian FERTO (5L, 10L, 15L–50L)', 'url' => home_url('/kategori-drone/agrikultur/')],
-                ['label' => 'Fixed-Wing VTOL DELTAV untuk Akuisisi Lahan Luas', 'url' => home_url('/drone/deltav/')],
+                ['label' => 'Lini Drone Sprayer Pertanian FERTO (5L, 10L, 15L–50L)', 'url' => fds_get_drone_category_url('agri')],
+                ['label' => 'Fixed-Wing VTOL DELTAV untuk Akuisisi Lahan Luas', 'url' => fds_get_drone_url('deltav')],
                 ['label' => 'Uji Lapangan Drone Pertanian FDS di Lahan Tebu 500 Ha', 'slug' => 'ferto-22l-berhasil-uji-lapangan-di-lahan-tebu-500-ha-jawa-timur'],
             ],
             'faqs' => [
@@ -740,6 +740,11 @@ function fds_get_layanan_categories(bool $fresh = false): array {
 
     if (function_exists('fds_deep_decode')) {
         $merged = \fds_deep_decode($merged);
+    }
+
+    // Tautan produk/kategori drone tersimpan (termasuk override WP Admin) selalu mengikuti slug aktif.
+    if (function_exists(__NAMESPACE__ . '\\fds_normalize_drone_links_deep')) {
+        $merged = fds_normalize_drone_links_deep($merged);
     }
 
     $memo = $merged;

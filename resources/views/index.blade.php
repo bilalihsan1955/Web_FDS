@@ -104,10 +104,10 @@
           @endif
         </h1>
         <p class="text-[15px] sm:text-[17px] text-white/85 max-w-[580px] leading-relaxed fds-hero-entrance fds-hero-delay-3">
-          @if(is_category() && category_description())
-            {!! category_description() !!}
-          @elseif(is_tax('kategori_drone') && term_description())
-            {!! term_description() !!}
+          @if(is_category() && trim(wp_strip_all_tags(category_description())) !== '')
+            {{ $fds_blog_clean(wp_strip_all_tags(category_description())) }}
+          @elseif(is_tax('kategori_drone') && trim(wp_strip_all_tags(term_description())) !== '')
+            {{ $fds_blog_clean(wp_strip_all_tags(term_description())) }}
           @else
             {{ $nr['blog_hero_desc'] ?? 'Perkembangan produk drone, studi kasus operasional lapangan, dan wawasan teknologi industri dari tim FDS.' }}
           @endif

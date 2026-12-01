@@ -77,7 +77,7 @@ Sebelum mengedit teks apa pun di WP-Admin, editor wajib mematuhi batasan berikut
 4. **Tampilan Hub, Sektor & Kategori:** Dropdown **"Lihat matriks perbandingan metode survei"**, **"Lihat tabel perbandingan metode (...)"**, dan **"Referensi teknis & integrasi"** tidak dirender pada Sektor/Kategori, dan blok footnote **"Referensi Teknis, Persiapan KAK & Keandalan Manufaktur"** juga telah dihapus dari Hub `/layanan/`. FAQ SSR, CTA, galeri, serta tabel matriks metode sensor pada Hub `/layanan/` dan seluruh teks editable WP-Admin tetap berlaku.
 
 ### 3.6 Halaman Tentang Kami (`/tentang-kami/`), Kontak (`/kontak/`) & Pesan Masuk
-1. **Tentang Kami:** Dikelola penuh dari menu **Konten Tentang Kami** (7 tab). Editor standar WordPress Pages pada halaman ini hanya dipakai untuk metadata SEO Rank Math agar layout Apple minimalist tetap konsisten.
+1. **Tentang Kami:** Dikelola penuh dari menu **Konten Tentang Kami** (7 tab). Editor standar WordPress Pages pada halaman ini hanya dipakai untuk metadata SEO Rank Math agar layout Apple minimalist tetap konsisten (isian SEO Title/Description Rank Math di halaman ini kini dipatuhi tema; lihat 4.1).
 2. **Kontak & Maps:** Dikelola dari menu **Kontak & Sosmed** (informasi PT, telepon/WA, email, jam kerja Senin–Sabtu, link Google Maps, tautan sosmed, dan label form `/kontak/`).
 3. **Pesan Masuk (`CPT fds_inquiry`) & Tracking:** Setiap pengiriman formulir penawaran di Beranda maupun `/kontak/` masuk ke **Pesan Masuk** lengkap dengan kategori layanan, lokasi, luas/kebutuhan proyek, parameter UTM, bukti persetujuan UU PDP, serta tombol **Ekspor Semua Lead (CSV / Excel)**. Konfigurasi GA4 (`G-...`), GTM, Cloudflare Turnstile, email penerima, dan webhook diatur di **Pesan Masuk &rarr; Tracking & Konfigurasi Lead**.
 
@@ -88,7 +88,25 @@ Sebelum mengedit teks apa pun di WP-Admin, editor wajib mematuhi batasan berikut
 1. **Dual-Engine & `@graph` Terpadu:** Saat Rank Math aktif, [`app/seo.php`](file:///c:/Users/BILALIHSAN/Local%20Sites/fds/app/public/fds-theme/app/seo.php) menyelaraskan schema JSON-LD agar tidak terjadi metadata ganda.
 2. **Schema B2B Bebas Error Search Console:** Halaman single drone memancarkan `ItemPage` (`about: Thing`) + `FAQPage` + `BreadcrumbList` tanpa `Product`/`Offer`/rating fiktif. `Organization`/`LocalBusiness` menggunakan `legalName: PT Karya Solusi Angkasa` tanpa field usang `priceRange: "$$$$"`.
 3. **Skor Rank Math di Admin vs Frontend:** Skor editor WP-Admin hanya menilai teks di editor klasik/Gutenberg; Googlebot & perayap membaca HTML SSR penuh (tabel spesifikasi, panduan teknis, tabel metode pada Hub `/layanan/`, dan akordeon `<details>` FAQ).
-4. **AI Search Readiness (`/llms.txt` vs `/llms-full.txt`) & Auto-Purge Terpusat:** Berkas `/llms.txt` menyajikan indeks ringkas eksekutif yang mengarahkan ke `/llms-full.txt`, sedangkan `/llms-full.txt` menyajikan korpus pengetahuan penuh (spesifikasi detail 9 wahana, 6 sektor, 3 kategori, matriks sensor, deliverables, FAQ, dan artikel Newsroom terkini). Keduanya bebas `&amp;` mentah dan diperbarui otomatis bersama cache Rank Math Sitemap & LiteSpeed via [`\App\fds_purge_ai_and_seo_caches()`](file:///c:/Users/BILALIHSAN/Local%20Sites/fds/app/public/fds-theme/app/seo.php) setiap kali post, page, drone, taksonomi, atau opsi konten disimpan.
+4. **AI Search Readiness (`/llms.txt` vs `/llms-full.txt`) & Auto-Purge Terpusat:** Berkas `/llms.txt` menyajikan indeks ringkas eksekutif yang mengarahkan ke `/llms-full.txt`, sedangkan `/llms-full.txt` menyajikan korpus pengetahuan penuh (spesifikasi detail 9 wahana, 6 sektor, 3 kategori, matriks sensor, deliverables, FAQ, dan artikel Newsroom terkini). Keduanya bebas `&amp;` mentah dan diperbarui otomatis bersama cache Rank Math Sitemap & LiteSpeed via [`\App\fds_purge_ai_and_seo_caches()`](file:///c:/Users/BILALIHSAN/Local%20Sites/fds/app/public/fds-theme/app/seo.php) setiap kali post, page, drone, taksonomi, atau opsi konten disimpan. **Catatan:** bila ada berkas fisik `llms.txt` / `llms-full.txt` di root WordPress, server menyajikan berkas fisik itu (bukan versi dinamis tema), sehingga isinya tidak ikut diperbarui otomatis.
+
+### 4.1 SOP SEO untuk Tim Bisdev (Tanpa Kode)
+
+Sejak pembaruan 2026-12-01, seluruh meta SEO dapat dikelola dari WP Admin. **Aturan prioritas:** isian Rank Math → isian menu konten tema → teks bawaan tema.
+
+| Kebutuhan | Tempat mengubah | Catatan |
+|---|---|---|
+| SEO Title, Description, Focus Keyword (Beranda, Tentang Kami, Kontak, Blog, artikel, produk, layanan, kategori) | Kotak **Rank Math** di editor halaman/artikel/produk, atau di layar edit kategori | Kosongkan field untuk kembali ke teks bawaan tema. Title ideal 50–60 karakter, description 140–160 karakter |
+| Meta `/produk/`, `/bandingkan/`, dan kategori drone (bila Rank Math kosong) | **Produk Drone → Konten Katalog** | Tab kategori dibuat otomatis dari kategori yang ada |
+| Meta halaman layanan (bila Rank Math kosong) | **Konten Layanan** (meta title, meta description) | |
+| Ganti nama/slug produk atau kategori drone | Langsung di WP Admin | Tautan tema mengikuti otomatis. URL lama kategori di-redirect 301 otomatis; URL lama produk ditangani WordPress (slug lama) |
+| Redirect URL lama lainnya | **Rank Math → Redirections** | Uji URL lama setelah disimpan |
+| Sembunyikan halaman dari Google | Rank Math → tab **Advanced** → Robots: No Index | |
+| Canonical | Biarkan kosong | Kosong = permalink aktif. Isi hanya bila halaman memang duplikat halaman lain |
+| Alt text gambar | **Media → Library** | Kompres foto sebelum unggah (maks. ±1600 px, WebP) |
+| GA4 / GTM / konversi | **Pesan Masuk → Tracking & Konfigurasi Lead** | |
+
+**Larangan konten (AGENTS.md Rule 13):** jangan menulis "FDS STATION" kapital (pakai "FDS Station"), "sejak 2012", IP67/IP68/IP54, FLIR, janji SLA ("24/7", "48 jam", "1×24 jam"), atau "Best UAV". TKDN + BMP 60,74% hanya untuk seri FERTO; SNI 9199:2023 hanya FERTO 15 dan FERTO 22; ISO 9001:2015 adalah sertifikat sistem mutu perusahaan, bukan sertifikat unit drone. Produk sensor/kamera mitra tidak boleh disebut "buatan PT Karya Solusi Angkasa".
 
 ---
 

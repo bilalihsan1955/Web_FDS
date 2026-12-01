@@ -326,8 +326,8 @@ function fds_get_default_layanan_sectors(): array {
                 ],
             ],
             'reading_links' => [
-                ['label' => 'Spesifikasi Fixed-Wing VTOL DELTAV untuk Pemetaan Luas', 'url' => home_url('/drone/deltav/')],
-                ['label' => 'Platform Multirotor MULTIPURPOSE untuk Inspeksi & Pit Detail', 'url' => home_url('/drone/multipurpose/')],
+                ['label' => 'Spesifikasi Fixed-Wing VTOL DELTAV untuk Pemetaan Luas', 'url' => fds_get_drone_url('deltav')],
+                ['label' => 'Platform Multirotor MULTIPURPOSE untuk Inspeksi & Pit Detail', 'url' => fds_get_drone_url('multipurpose')],
                 ['label' => 'Software Ground Control System FDS Station Berbahasa Indonesia', 'slug' => 'ground-control-app-software-misi-drone-sepenuhnya-berbahasa-indonesia'],
                 ['label' => 'Panduan Teknis LiDAR untuk Tambang (Artikel Pilar)', 'slug' => 'lidar-untuk-tambang-manfaat-metode'],
                 ['label' => 'Faktor Pembentuk Biaya Survei LiDAR di Indonesia', 'slug' => 'biaya-survei-lidar-indonesia'],
@@ -430,7 +430,7 @@ function fds_get_default_layanan_sectors(): array {
                 [
                     'name'       => 'Agricultural Drone Spraying',
                     'desc'       => 'Penyemprotan pupuk cair dan pestisida menggunakan drone.',
-                    'link_url'   => home_url('/kategori-drone/agrikultur/'),
+                    'link_url'   => fds_get_drone_category_url('agri'),
                     'link_label' => 'Lihat Katalog Drone Agrikultur',
                 ],
                 [
@@ -473,15 +473,15 @@ function fds_get_default_layanan_sectors(): array {
             'products_tech' => [
                 [
                     'name' => 'Ferto Agricultural Spraying Drone.',
-                    'url'  => home_url('/kategori-drone/agrikultur/'),
+                    'url'  => fds_get_drone_category_url('agri'),
                 ],
                 [
                     'name' => 'Ferto 5, Ferto 10, dan Ferto 15.',
                     'url'  => '',
                     'sublinks' => [
-                        ['label' => 'Ferto 5', 'url' => home_url('/drone/ferto-5l/')],
-                        ['label' => 'Ferto 10', 'url' => home_url('/drone/ferto-10l/')],
-                        ['label' => 'Ferto 15', 'url' => home_url('/drone/ferto-15l/')],
+                        ['label' => 'Ferto 5', 'url' => fds_get_drone_url('ferto-5l')],
+                        ['label' => 'Ferto 10', 'url' => fds_get_drone_url('ferto-10l')],
+                        ['label' => 'Ferto 15', 'url' => fds_get_drone_url('ferto-15l')],
                     ],
                 ],
                 [
@@ -492,7 +492,7 @@ function fds_get_default_layanan_sectors(): array {
                     'name' => 'Fixed-Wing VTOL DELTAV Mapping UAV.',
                     'url'  => '',
                     'sublinks' => [
-                        ['label' => 'Deltav', 'url' => home_url('/drone/deltav/')],
+                        ['label' => 'Deltav', 'url' => fds_get_drone_url('deltav')],
                     ],
                     'note' => 'Tersedia pula opsi kapasitas Ferto seri komersial lain (22L–50L) sesuai kebutuhan luasan perkebunan.',
                 ],
@@ -683,7 +683,7 @@ function fds_get_default_layanan_sectors(): array {
                 ],
             ],
             'reading_links' => [
-                ['label' => 'Katalog Lengkap Drone Agrikultur Seri FERTO (5L–50L)', 'url' => home_url('/kategori-drone/agrikultur/')],
+                ['label' => 'Katalog Lengkap Drone Agrikultur Seri FERTO (5L–50L)', 'url' => fds_get_drone_category_url('agri')],
                 ['label' => 'Bandingkan Spesifikasi Ferto 5, Ferto 10, Ferto 15 hingga 50L', 'url' => home_url('/bandingkan/')],
                 ['label' => 'Uji Lapangan FERTO 22L di Lahan Tebu 500 Ha Jawa Timur', 'slug' => 'ferto-22l-berhasil-uji-lapangan-di-lahan-tebu-500-ha-jawa-timur'],
                 ['label' => 'Sertifikasi TKDN & Standar Nasional Produksi UAV FDS', 'slug' => 'fds-resmi-raih-sertifikasi-tkdn-4485-dari-kemenperin-ri'],
@@ -1020,7 +1020,7 @@ function fds_get_default_layanan_sectors(): array {
             'reading_links' => [
                 ['label' => 'Kolaborasi FDS dan UGM: Riset Drone Pemetaan untuk Manajemen DAS', 'slug' => 'kolaborasi-fds-dan-ugm-riset-drone-pemetaan-untuk-manajemen-das'],
                 ['label' => 'Jasa Foto Udara & LiDAR Lintas Sektor', 'url' => home_url('/layanan/jasa-foto-udara-lidar/')],
-                ['label' => 'Spesifikasi Drone Pemetaan Fixed-Wing VTOL DELTAV', 'url' => home_url('/drone/deltav/')],
+                ['label' => 'Spesifikasi Drone Pemetaan Fixed-Wing VTOL DELTAV', 'url' => fds_get_drone_url('deltav')],
                 ['label' => 'Memahami Struktur Biaya Survei LiDAR di Indonesia', 'slug' => 'biaya-survei-lidar-indonesia'],
             ],
             'faqs' => [
@@ -1120,7 +1120,7 @@ function fds_get_default_layanan_sectors(): array {
                 [
                     'name'       => 'Power Line Inspection',
                     'desc'       => 'Dokumentasi dan inspeksi visual jaringan transmisi serta distribusi listrik.',
-                    'link_url'   => home_url('/drone/multipurpose/'),
+                    'link_url'   => fds_get_drone_url('multipurpose'),
                     'link_label' => 'Lihat Platform Inspeksi UAV',
                 ],
                 [
@@ -1156,7 +1156,7 @@ function fds_get_default_layanan_sectors(): array {
                 [
                     'name'       => 'Industrial Asset Inspection',
                     'desc'       => 'Inspeksi visual menggunakan kamera zoom dan sensor khusus.',
-                    'link_url'   => home_url('/drone/multipurpose/'),
+                    'link_url'   => fds_get_drone_url('multipurpose'),
                     'link_label' => 'Pelajari UAV MULTIPURPOSE',
                 ],
             ],
@@ -1345,8 +1345,8 @@ function fds_get_default_layanan_sectors(): array {
                 ],
             ],
             'reading_links' => [
-                ['label' => 'Platform UAV MULTIPURPOSE untuk Inspeksi Optik & Termal', 'url' => home_url('/drone/multipurpose/')],
-                ['label' => 'Fixed-Wing VTOL DELTAV untuk Pemetaan Koridor Panjang', 'url' => home_url('/drone/deltav/')],
+                ['label' => 'Platform UAV MULTIPURPOSE untuk Inspeksi Optik & Termal', 'url' => fds_get_drone_url('multipurpose')],
+                ['label' => 'Fixed-Wing VTOL DELTAV untuk Pemetaan Koridor Panjang', 'url' => fds_get_drone_url('deltav')],
                 ['label' => 'Jasa Foto Udara & Pemetaan LiDAR Koridor', 'url' => home_url('/layanan/jasa-foto-udara-lidar/')],
                 ['label' => 'Komparasi Komponen Biaya Survei LiDAR di Indonesia', 'slug' => 'biaya-survei-lidar-indonesia'],
             ],
@@ -1668,7 +1668,7 @@ function fds_get_default_layanan_sectors(): array {
             'reading_links' => [
                 ['label' => 'Detail Jasa Foto Udara Fotogrametri & Pemetaan LiDAR', 'url' => home_url('/layanan/jasa-foto-udara-lidar/')],
                 ['label' => 'Riset Drone Pemetaan untuk Manajemen DAS (FDS & UGM)', 'slug' => 'kolaborasi-fds-dan-ugm-riset-drone-pemetaan-untuk-manajemen-das'],
-                ['label' => 'Spesifikasi Fixed-Wing VTOL DELTAV untuk Kawasan Luas', 'url' => home_url('/drone/deltav/')],
+                ['label' => 'Spesifikasi Fixed-Wing VTOL DELTAV untuk Kawasan Luas', 'url' => fds_get_drone_url('deltav')],
                 ['label' => 'Panduan Faktor Biaya Survei LiDAR di Indonesia', 'slug' => 'biaya-survei-lidar-indonesia'],
             ],
             'faqs' => [
@@ -1791,7 +1791,7 @@ function fds_get_default_layanan_sectors(): array {
                 [
                     'name'       => 'Search & Rescue Support',
                     'desc'       => 'Dukungan pencarian melalui kamera zoom, thermal, dan sistem pencarian khusus.',
-                    'link_url'   => home_url('/drone/multipurpose/'),
+                    'link_url'   => fds_get_drone_url('multipurpose'),
                     'link_label' => 'Lihat UAV MULTIPURPOSE SAR',
                 ],
                 [
@@ -1979,9 +1979,9 @@ function fds_get_default_layanan_sectors(): array {
                 ],
             ],
             'reading_links' => [
-                ['label' => 'Platform UAV MULTIPURPOSE (Optik Zoom & Termal untuk SAR)', 'url' => home_url('/drone/multipurpose/')],
+                ['label' => 'Platform UAV MULTIPURPOSE (Optik Zoom & Termal untuk SAR)', 'url' => fds_get_drone_url('multipurpose')],
                 ['label' => 'Kolaborasi Riset FDS & UGM: Drone Pemetaan Manajemen DAS', 'slug' => 'kolaborasi-fds-dan-ugm-riset-drone-pemetaan-untuk-manajemen-das'],
-                ['label' => 'Platform Drone Logistik DELFRO untuk Distribusi Wilayah Terisolir', 'url' => home_url('/kategori-drone/kargo/')],
+                ['label' => 'Platform Drone Logistik DELFRO untuk Distribusi Wilayah Terisolir', 'url' => fds_get_drone_category_url('cargo')],
                 ['label' => 'Layanan Pelatihan & Sertifikasi Pilot Drone Korporasi/Instansi', 'url' => home_url('/layanan/pelatihan-sertifikasi/')],
             ],
             'faqs' => [
@@ -2066,6 +2066,11 @@ function fds_get_layanan_sectors(bool $fresh = false): array {
 
     if (function_exists('fds_deep_decode')) {
         $merged = \fds_deep_decode($merged);
+    }
+
+    // Tautan produk/kategori drone tersimpan (termasuk override WP Admin) selalu mengikuti slug aktif.
+    if (function_exists(__NAMESPACE__ . '\\fds_normalize_drone_links_deep')) {
+        $merged = fds_normalize_drone_links_deep($merged);
     }
 
     $memo = $merged;

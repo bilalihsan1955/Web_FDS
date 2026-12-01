@@ -27,8 +27,8 @@ if (!defined('ABSPATH')) {
 
 function fds_flush_produk_catalog_cache(): void {
     delete_transient('fds_llms_txt_cache_v4');
-    delete_transient('fds_llms_txt_cache_v5');
-    delete_transient('fds_llms_full_txt_cache_v5');
+    delete_transient('fds_llms_txt_cache_v6');
+    delete_transient('fds_llms_full_txt_cache_v6');
     delete_transient('fds_bandingkan_catalog_cache_v4');
     if (function_exists(__NAMESPACE__ . '\\fds_purge_ai_and_seo_caches')) {
         fds_purge_ai_and_seo_caches(false);
@@ -403,7 +403,9 @@ function fds_get_kategori_drone_ui_content(bool $fresh = false): array {
             $clean_links[] = ['label' => $lbl, 'url' => $url];
         }
     }
-    $merged['sidebar_links'] = $clean_links;
+    $merged['sidebar_links'] = function_exists(__NAMESPACE__ . '\\fds_normalize_drone_links_deep')
+        ? fds_normalize_drone_links_deep($clean_links)
+        : $clean_links;
 
     $memo = $merged;
     return $merged;
@@ -566,6 +568,21 @@ function fds_get_kategori_drone_catalog_defaults(string $term_slug, string $term
     ];
 }
 
+/**
+ * Kunci opsi "Konten Katalog" per kategori drone.
+ * Kompatibel dengan kunci lama bergaris bawah (mis. fds_kat_drone_content_pemetaan_gis_v1) yang dulu
+ * dipakai tab bawaan, sehingga isian tim di WP Admin tetap terbaca oleh halaman kategori.
+ */
+function fds_get_kat_drone_option_key(string $term_slug): string {
+    $slug    = sanitize_key($term_slug);
+    $primary = 'fds_kat_drone_content_' . $slug . '_v1';
+    $legacy  = 'fds_kat_drone_content_' . str_replace('-', '_', $slug) . '_v1';
+    if ($legacy !== $primary && get_option($primary, null) === null && get_option($legacy, null) !== null) {
+        return $legacy;
+    }
+    return $primary;
+}
+
 function fds_get_kategori_drone_catalog_content(string $term_slug, ?object $term = null, bool $fresh = false): array {
     static $memo = [];
     if (!$fresh && isset($memo[$term_slug])) {
@@ -583,7 +600,7 @@ function fds_get_kategori_drone_catalog_content(string $term_slug, ?object $term
     $term_desc = ($term && !empty($term->description)) ? fds_produk_clean_text($term->description) : '';
     $defaults  = fds_get_kategori_drone_catalog_defaults($term_slug, $term_name, $term_desc);
 
-    $opt_key = 'fds_kat_drone_content_' . sanitize_key($term_slug) . '_v1';
+    $opt_key = fds_get_kat_drone_option_key($term_slug);
     $saved   = ($term_slug !== '') ? get_option($opt_key, []) : [];
     if (!is_array($saved)) {
         $saved = [];
@@ -721,13 +738,22 @@ function fds_get_drone_detail_ui(bool $fresh = false): array {
 }
 
 function fds_get_bandingkan_defaults(): array {
-    $default_guide_html = <<<'HTML'
+    $cat_url = static function (string $role, string $fallback): string {
+        return function_exists(__NAMESPACE__ . '\\fds_get_drone_category_url')
+            ? esc_url(fds_get_drone_category_url($role))
+            : $fallback;
+    };
+    $agri_url = $cat_url('agrikultur', '/kategori-drone/agrikultur/');
+    $map_url  = $cat_url('pemetaan-gis', '/kategori-drone/pemetaan-gis/');
+    $krg_url  = $cat_url('kargo', '/kategori-drone/kargo/');
+
+    $default_guide_html = <<<HTML
 <h3>1. Menentukan Kapasitas Lini Pertanian Seri FERTO (5L – 50L)</h3>
-<p>Untuk kebutuhan penyemprotan pupuk cair, pestisida, maupun penebaran granul padat pada komoditas padi, tebu, jagung, dan perkebunan kelapa sawit, seri <a href="/kategori-drone/agrikultur/">Drone Agrikultur FERTO</a> menawarkan enam varian kapasitas tangki. Model ringkas seperti FERTO 5 dan FERTO 10 unggul untuk lahan berterasering, bukit, dan mobilitas kelompok tani, sedangkan FERTO 15 (17 Liter), FERTO 22, FERTO 30, hingga FERTO 50 dirancang untuk produktivitas estate korporasi puluhan hektar per hari dengan dukungan radar Terrain Following.</p>
+<p>Untuk kebutuhan penyemprotan pupuk cair, pestisida, maupun penebaran granul padat pada komoditas padi, tebu, jagung, dan perkebunan kelapa sawit, seri <a href="{$agri_url}">Drone Agrikultur FERTO</a> menawarkan enam varian kapasitas tangki. Model ringkas seperti FERTO 5 dan FERTO 10 unggul untuk lahan berterasering, bukit, dan mobilitas kelompok tani, sedangkan FERTO 15 (17 Liter), FERTO 22, FERTO 30, hingga FERTO 50 dirancang untuk produktivitas estate korporasi puluhan hektar per hari dengan dukungan radar Terrain Following.</p>
 <h3>2. Pemetaan Area Luas vs Inspeksi Multirotor</h3>
-<p>Dalam pekerjaan survei topografi tambang, pemetaan kadastral HGU, serta <a href="/kategori-drone/pemetaan-gis/">Pemetaan &amp; Survey LiDAR GIS</a>, wahana Fixed-Wing Hybrid VTOL seperti DELTAV menjadi standar untuk cakupan ribuan hektar berbekal jangkauan jelajah hingga 60 km. Sementara itu, platform modular seperti MULTIPURPOSE paling efektif untuk inspeksi jaringan transmisi listrik 150 kV, panel surya, dan kawasan industri yang memerlukan hovering presisi serta sensor optik zoom maupun kamera termal inframerah.</p>
+<p>Dalam pekerjaan survei topografi tambang, pemetaan kadastral HGU, serta <a href="{$map_url}">Pemetaan &amp; Survey LiDAR GIS</a>, wahana Fixed-Wing Hybrid VTOL seperti DELTAV menjadi standar untuk cakupan ribuan hektar berbekal jangkauan jelajah hingga 60 km. Sementara itu, platform modular seperti MULTIPURPOSE paling efektif untuk inspeksi jaringan transmisi listrik 150 kV, panel surya, dan kawasan industri yang memerlukan hovering presisi serta sensor optik zoom maupun kamera termal inframerah.</p>
 <h3>3. Distribusi Logistik &amp; Standar Sertifikasi Pengadaan</h3>
-<p>Untuk misi pengantaran cepat ke pulau terluar atau lokasi terisolir, lini <a href="/kategori-drone/kargo/">Drone Kargo &amp; Logistik</a> DELFRO menghadirkan rute otonom via FDS Station berbahasa Indonesia. Fasilitas PT Karya Solusi Angkasa di Sleman, Yogyakarta menerapkan manajemen mutu ISO 9001:2015, dengan lini drone agrikultur seri FERTO (5L–50L) bersertifikat TKDN + BMP 60,74% serta FERTO 15 dan FERTO 22 memenuhi standar nasional SNI 9199:2023 untuk pengadaan instansi pemerintah, BUMN, dan e-Katalog LKPP. Pelajari rekam jejak manufaktur kami di halaman <a href="/tentang-kami/">Tentang Kami</a> atau jadwalkan demo terbang resmi melalui <a href="/kontak/#hubungi-form">Kontak Enterprise FDS</a>.</p>
+<p>Untuk misi pengantaran cepat ke pulau terluar atau lokasi terisolir, lini <a href="{$krg_url}">Drone Kargo &amp; Logistik</a> DELFRO menghadirkan rute otonom via FDS Station berbahasa Indonesia. Fasilitas PT Karya Solusi Angkasa di Sleman, Yogyakarta menerapkan manajemen mutu ISO 9001:2015, dengan lini drone agrikultur seri FERTO (5L–50L) bersertifikat TKDN + BMP 60,74% serta FERTO 15 dan FERTO 22 memenuhi standar nasional SNI 9199:2023 untuk pengadaan instansi pemerintah, BUMN, dan e-Katalog LKPP. Pelajari rekam jejak manufaktur kami di halaman <a href="/tentang-kami/">Tentang Kami</a> atau jadwalkan demo terbang resmi melalui <a href="/kontak/#hubungi-form">Kontak Enterprise FDS</a>.</p>
 HTML;
 
     return [
@@ -811,6 +837,8 @@ function fds_get_bandingkan_content(bool $fresh = false): array {
         $merged[$uk] = trim((string) ($merged[$uk] ?? ''));
         if ($merged[$uk] === '') {
             $merged[$uk] = $defaults[$uk];
+        } elseif (function_exists(__NAMESPACE__ . '\\fds_normalize_drone_link')) {
+            $merged[$uk] = fds_normalize_drone_link($merged[$uk]);
         }
     }
 
@@ -820,6 +848,9 @@ function fds_get_bandingkan_content(bool $fresh = false): array {
     }
     if (function_exists('fds_scrub_legacy_text')) {
         $raw_guide = fds_scrub_legacy_text($raw_guide, true, true);
+    }
+    if (function_exists(__NAMESPACE__ . '\\fds_normalize_drone_links_deep')) {
+        $raw_guide = (string) fds_normalize_drone_links_deep($raw_guide);
     }
     $merged['guide_html'] = trim(wp_kses_post($raw_guide)) ?: $defaults['guide_html'];
 
@@ -884,29 +915,10 @@ function fds_get_produk_admin_tabs(): array {
             'option' => 'fds_produk_catalog_content_v1',
             'url'    => home_url('/produk/'),
         ],
-        'kat-agrikultur' => [
-            'kind'   => 'kat',
-            'slug'   => 'agrikultur',
-            'label'  => 'Kategori: Agrikultur',
-            'option' => 'fds_kat_drone_content_agrikultur_v1',
-            'url'    => home_url('/kategori-drone/agrikultur/'),
-        ],
-        'kat-pemetaan-gis' => [
-            'kind'   => 'kat',
-            'slug'   => 'pemetaan-gis',
-            'label'  => 'Kategori: Pemetaan & GIS',
-            'option' => 'fds_kat_drone_content_pemetaan_gis_v1',
-            'url'    => home_url('/kategori-drone/pemetaan-gis/'),
-        ],
-        'kat-kargo' => [
-            'kind'   => 'kat',
-            'slug'   => 'kargo',
-            'label'  => 'Kategori: Kargo',
-            'option' => 'fds_kat_drone_content_kargo_v1',
-            'url'    => home_url('/kategori-drone/kargo/'),
-        ],
     ];
 
+    // Tab kategori dibuat 100% dari kategori yang benar-benar ada di WP Admin (Produk Drone → Kategori Drone),
+    // sehingga mengganti/menambah kategori tidak memerlukan perubahan kode.
     $terms = get_terms([
         'taxonomy'   => 'kategori_drone',
         'hide_empty' => false,
@@ -924,7 +936,7 @@ function fds_get_produk_admin_tabs(): array {
                 'kind'   => 'kat',
                 'slug'   => $ts,
                 'label'  => 'Kategori: ' . fds_produk_clean_text($t->name),
-                'option' => 'fds_kat_drone_content_' . sanitize_key($ts) . '_v1',
+                'option' => fds_get_kat_drone_option_key($ts),
                 'url'    => (!is_wp_error($t_link) && is_string($t_link)) ? $t_link : home_url('/produk/'),
             ];
         }
@@ -935,7 +947,7 @@ function fds_get_produk_admin_tabs(): array {
         'slug'   => 'kat-ui',
         'label'  => 'Teks Bersama & Sidebar Kategori',
         'option' => 'fds_kat_drone_ui_v1',
-        'url'    => home_url('/kategori-drone/agrikultur/'),
+        'url'    => function_exists(__NAMESPACE__ . '\\fds_get_drone_category_url') ? fds_get_drone_category_url('agri') : home_url('/produk/'),
     ];
 
     $tabs['detail-ui'] = [
@@ -943,7 +955,7 @@ function fds_get_produk_admin_tabs(): array {
         'slug'   => 'detail-ui',
         'label'  => 'Teks UI Detail Drone',
         'option' => 'fds_drone_detail_ui_v1',
-        'url'    => home_url('/drone/ferto-15l/'),
+        'url'    => function_exists(__NAMESPACE__ . '\\fds_get_drone_url') ? fds_get_drone_url('ferto-15l') : home_url('/produk/'),
     ];
 
     $tabs['bandingkan'] = [

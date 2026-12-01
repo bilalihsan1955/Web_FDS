@@ -81,6 +81,11 @@ function fds_clamp_meta_title(string $title, int $max = 60): string {
         $cut = mb_substr($cut, 0, $last_space, 'UTF-8');
     }
     $cut = rtrim($cut, " \t\n\r\0\x0B-|—–:,");
+    // Jangan biarkan judul berakhir dengan kata sambung menggantung (mis. "... Canggih untuk | FDS").
+    $dangling = '/\s+(?:untuk|dan|di|dengan|yang|dari|ke|pada|atau|dalam|serta|bagi|agar|hingga|sebagai|tentang|melalui|oleh|&)$/iu';
+    for ($i = 0; $i < 4 && preg_match($dangling, $cut); $i++) {
+        $cut = rtrim((string) preg_replace($dangling, '', $cut), " \t\n\r\0\x0B-|—–:,");
+    }
     return $has_suffix ? ($cut . ' | FDS') : $cut;
 }
 
@@ -93,11 +98,82 @@ function fds_clamp_meta_desc(string $desc, int $max = 158): string {
         return $clean;
     }
     $cut = mb_substr($clean, 0, $max - 1, 'UTF-8');
+    // Utamakan berhenti di akhir kalimat utuh (tanpa "…") bila kalimatnya cukup panjang untuk SERP.
+    $last_period = mb_strrpos($cut, '. ', 0, 'UTF-8');
+    if ($last_period !== false && $last_period >= 100) {
+        return mb_substr($cut, 0, $last_period + 1, 'UTF-8');
+    }
     $last_space = mb_strrpos($cut, ' ', 0, 'UTF-8');
     if ($last_space !== false && $last_space > 90) {
         $cut = mb_substr($cut, 0, $last_space, 'UTF-8');
     }
     return rtrim($cut, " \t\n\r\0\x0B.,;:-") . '…';
+}
+
+/**
+ * Isian manual Rank Math (SEO Title / Description) untuk halaman, artikel, produk, atau kategori yang sedang dibuka.
+ * Isian tim di WP Admin selalu diprioritaskan di atas teks bawaan tema.
+ * Mengembalikan '' bila kosong, atau bila isian adalah teks otomatis lama yang keliru untuk produk sensor mitra.
+ */
+function fds_get_queried_rm_meta(string $meta_key): string {
+    $obj_id  = 0;
+    $is_term = false;
+    if (is_front_page()) {
+        $obj_id = (int) get_option('page_on_front');
+    } elseif (is_home()) {
+        $obj_id = (int) get_option('page_for_posts');
+    } elseif (is_singular()) {
+        $obj_id = (int) get_queried_object_id();
+    } elseif (is_category() || is_tag() || is_tax()) {
+        $obj_id  = (int) get_queried_object_id();
+        $is_term = true;
+    }
+    if ($obj_id <= 0) {
+        return '';
+    }
+
+    $val = trim((string) ($is_term ? get_term_meta($obj_id, $meta_key, true) : get_post_meta($obj_id, $meta_key, true)));
+    if ($val === '') {
+        return '';
+    }
+
+    // Isian yang memuat klaim terlarang (AGENTS.md Rule 13: "Best", "sejak 2012", janji SLA, IP67/68/54, FLIR, ±2.35%)
+    // diabaikan agar teks bawaan tema yang aman tetap tampil sampai tim memperbaiki isiannya di WP Admin.
+    if (preg_match('/\bbest\b|sejak\s*(?:tahun\s*)?2012|24\s?\/\s?7|\b48\s+jam\b|1\s?[x×]\s?24\s+jam|\bIP\s?(?:54|67|68)\b|\bFLIR\b|2[.,]35\s?%/iu', $val)) {
+        return '';
+    }
+
+    if (!$is_term && get_post_type($obj_id) === 'drone' && function_exists(__NAMESPACE__ . '\\fds_get_drone_product_profile')) {
+        $profile = fds_get_drone_product_profile($obj_id);
+        if (!empty($profile['is_payload']) && (
+            stripos($val, 'Drone Inspeksi & Surveillance Modular') !== false
+            || ($meta_key === 'rank_math_description' && stripos($val, 'buatan PT Karya Solusi Angkasa') !== false)
+        )) {
+            return '';
+        }
+    }
+    return $val;
+}
+
+/**
+ * Ganti variabel Rank Math (%sep%, %sitename%, %title%, dll.) pada isian manual dengan nilai sebenarnya.
+ */
+function fds_rm_replace_vars(string $text): string {
+    if (strpos($text, '%') !== false && class_exists('\\RankMath\\Helper') && method_exists('\\RankMath\\Helper', 'replace_vars')) {
+        return (string) \RankMath\Helper::replace_vars($text, get_queried_object());
+    }
+    return $text;
+}
+
+/**
+ * Bersihkan judul/deskripsi hasil isian Rank Math dari klaim terlarang (Rule 13) dan sisa entity HTML.
+ */
+function fds_clean_rm_output(string $text): string {
+    $text = fds_decode_text((string) preg_replace('/^(beranda|home)\s*[-|–—:]\s*/iu', '', $text));
+    if (function_exists('fds_scrub_legacy_text')) {
+        $text = (string) \fds_scrub_legacy_text($text);
+    }
+    return trim($text);
 }
 
 /**
@@ -645,6 +721,8 @@ add_action('template_redirect', function () {
     if (!fds_has_external_seo_plugin()) {
         remove_action('wp_head', '_wp_render_title_tag', 1);
         remove_action('wp_head', 'wp_robots', 1);
+        // Tema sudah mencetak <link rel="canonical"> sendiri; cegah tag canonical ganda dari WP Core.
+        remove_action('wp_head', 'rel_canonical');
     }
 }, 5);
 
@@ -1421,21 +1499,42 @@ function fds_render_schema_jsonld() {
     if (is_singular('post')) {
         $post_obj = get_post();
         if ($post_obj) {
-            $p_feat = get_the_post_thumbnail_url($post_obj->ID, 'full') ?: $logo_url;
+            $p_feat       = get_the_post_thumbnail_url($post_obj->ID, 'full') ?: $logo_url;
+            $author_id    = (int) $post_obj->post_author;
+            $author_name  = $author_id ? fds_decode_text((string) get_the_author_meta('display_name', $author_id)) : '';
+            $author_slug  = $author_id ? strtolower((string) get_the_author_meta('user_nicename', $author_id)) : '';
+            $is_generic_author = ($author_name === ''
+                || in_array(strtolower($author_name), ['admin', 'administrator', 'fds', 'full drone solutions', 'full-drone-solutions', 'user'], true)
+                || in_array($author_slug, ['admin', 'administrator', 'fds', 'full-drone-solutions'], true));
+
+            if (!$is_generic_author) {
+                $author_schema = [
+                    '@type' => 'Person',
+                    'name'  => $author_name,
+                    'url'   => get_author_posts_url($author_id) ?: $home_url,
+                ];
+                $author_bio = fds_decode_text((string) get_the_author_meta('description', $author_id));
+                if ($author_bio !== '') {
+                    $author_schema['description'] = $author_bio;
+                }
+            } else {
+                $author_schema = [
+                    '@type' => 'Organization',
+                    'name'  => 'PT Karya Solusi Angkasa (Full Drone Solutions)',
+                    'url'   => $home_url,
+                ];
+            }
+
             $schemas[] = [
                 '@context'         => 'https://schema.org',
                 '@type'            => 'BlogPosting',
                 '@id'              => get_permalink($post_obj->ID) . '#article',
-                'headline'         => get_the_title($post_obj->ID),
-                'description'      => wp_strip_all_tags(get_the_excerpt($post_obj->ID) ?: wp_trim_words($post_obj->post_content, 30)),
+                'headline'         => fds_decode_text(get_the_title($post_obj->ID)),
+                'description'      => fds_decode_text(wp_strip_all_tags(get_the_excerpt($post_obj->ID) ?: wp_trim_words($post_obj->post_content, 30))),
                 'image'            => [$p_feat],
                 'datePublished'    => get_the_date('c', $post_obj->ID),
                 'dateModified'     => get_the_modified_date('c', $post_obj->ID),
-                'author'           => [
-                    '@type' => 'Organization',
-                    'name'  => 'PT Karya Solusi Angkasa (Full Drone Solutions)',
-                    'url'   => $home_url,
-                ],
+                'author'           => $author_schema,
                 'publisher'        => [
                     '@id' => $home_url . '#organization',
                 ],
@@ -2137,6 +2236,13 @@ add_filter('rank_math/opengraph/twitter/image', function ($img) {
 add_filter('rank_math/frontend/title', function ($title) {
     $title = fds_decode_text((string) preg_replace('/^(beranda|home)\s*[-|–—:]\s*/iu', '', (string) $title));
 
+    // Isian "SEO Title" Rank Math dari tim (semua jenis halaman) selalu menang atas teks bawaan tema.
+    // Nilai yang dipakai adalah SEO Title itu sendiri, sehingga judul Open Graph/Twitter ikut seragam.
+    $rm_custom_title = fds_get_queried_rm_meta('rank_math_title');
+    if ($rm_custom_title !== '') {
+        return fds_clean_rm_output(fds_rm_replace_vars($rm_custom_title));
+    }
+
     if (is_front_page()) {
         return 'Full Drone Solutions — Produsen Drone & UAV No.1 Indonesia';
     }
@@ -2213,7 +2319,7 @@ add_filter('rank_math/frontend/title', function ($title) {
 
     if (is_singular('drone')) {
         $drone_id        = get_the_ID();
-        $custom_rm_title = get_post_meta($drone_id, 'rank_math_title', true);
+        $custom_rm_title = fds_get_queried_rm_meta('rank_math_title');
         if (!empty($custom_rm_title)) {
             return fds_decode_text((string) preg_replace('/^(beranda|home)\s*[-|–—:]\s*/iu', '', $title));
         }
@@ -2248,7 +2354,12 @@ add_filter('rank_math/frontend/title', function ($title) {
             return fds_decode_text((string) preg_replace('/^(beranda|home)\s*[-|–—:]\s*/iu', '', $title));
         }
         $p_title = fds_decode_text(get_the_title($post_id));
-        return fds_clamp_meta_title("{$p_title} — Inovasi Drone Indonesia | FDS", 60);
+        // Suffix panjang hanya dipakai bila muat; selebihnya cukup "| FDS" agar topik artikel tidak terpotong.
+        $full_title = "{$p_title} — Inovasi Drone Indonesia | FDS";
+        if (mb_strlen($full_title, 'UTF-8') <= 60) {
+            return $full_title;
+        }
+        return fds_clamp_meta_title("{$p_title} | FDS", 60);
     }
 
     return $title;
@@ -2318,6 +2429,14 @@ add_filter('rank_math/frontend/robots', function ($robots) {
  * Menjamin sub-deskripsi Google SERP rapi, terdekode bersih, dan <= 158 karakter.
  */
 add_filter('rank_math/frontend/description', function ($description) {
+    // Isian "Description" Rank Math dari tim (semua jenis halaman) selalu menang atas teks bawaan tema.
+    $rm_custom_desc = fds_get_queried_rm_meta('rank_math_description');
+    if ($rm_custom_desc !== '') {
+        $rm_desc = trim((string) preg_replace('/^Deskripsi\s+Singkat\s*:\s*/i', '', fds_rm_replace_vars($rm_custom_desc)));
+        $rm_desc = str_ireplace('full frone solutions', 'Full Drone Solutions', $rm_desc);
+        return fds_clamp_meta_desc(fds_clean_rm_output($rm_desc), 160);
+    }
+
     if (is_front_page()) {
         return 'PT Karya Solusi Angkasa (Full Drone Solutions), produsen UAV Indonesia No.1: seri FERTO TKDN 60,74%, pemetaan VTOL DELTAV, jasa LiDAR & GIS.';
     }
@@ -2400,7 +2519,7 @@ add_filter('rank_math/frontend/description', function ($description) {
         $model_key      = (string) ($d_detail['model_key'] ?? (function_exists(__NAMESPACE__ . '\\fds_get_drone_model_key') ? fds_get_drone_model_key($drone_id) : strtolower((string) get_post_field('post_name', $drone_id))));
         $is_ferto       = !$is_payload && (!empty($d_detail['is_ferto']) || (strpos($model_key, 'ferto-') === 0));
         $has_sni        = !$is_payload && (!empty($d_detail['has_sni']) || in_array($model_key, ['ferto-15l', 'ferto-22l'], true));
-        $custom_rm_desc = get_post_meta($drone_id, 'rank_math_description', true);
+        $custom_rm_desc = fds_get_queried_rm_meta('rank_math_description');
         if (!empty($custom_rm_desc)) {
             $clean_desc = trim((string) preg_replace('/^Deskripsi\s+Singkat\s*:\s*/i', '', (string) $custom_rm_desc));
             $clean_desc = str_ireplace('full frone solutions', 'Full Drone Solutions', $clean_desc);
@@ -2512,6 +2631,18 @@ add_filter('rank_math/opengraph/twitter/description', function ($tw_desc) {
 }, 99);
 
 add_filter('rank_math/frontend/canonical', function ($canonical) {
+    // Produk drone: canonical yang menunjuk slug /drone/ lain (basi karena slug diganti) diganti permalink aktif.
+    if (is_singular('drone') && is_string($canonical) && $canonical !== '') {
+        $permalink = get_permalink(get_queried_object_id());
+        if (is_string($permalink) && $permalink !== '') {
+            $canon_path = trailingslashit((string) wp_parse_url($canonical, PHP_URL_PATH));
+            $perma_path = trailingslashit((string) wp_parse_url($permalink, PHP_URL_PATH));
+            if ($canon_path !== $perma_path && str_starts_with($canon_path, '/drone/')) {
+                return $permalink;
+            }
+        }
+    }
+
     if (function_exists(__NAMESPACE__ . '\\fds_get_current_layanan_context') && ($layanan_ctx = fds_get_current_layanan_context()) !== null) {
         $post_id      = get_queried_object_id();
         $custom_canon = $post_id ? get_post_meta($post_id, 'rank_math_canonical', true) : '';
@@ -2910,9 +3041,17 @@ add_filter('rank_math/sitemap/entry', function ($url, $type, $object) {
         if (isset($object->post_type) && $object->post_type !== 'post' && strpos($slug, 'rebo') !== false) {
             return false;
         }
-        $zombie_map = fds_get_legacy_zombie_redirect_map();
-        if (isset($zombie_map[$slug])) {
-            return false;
+
+        // Jangan keluarkan kategori produk aktif (mis. /kategori-drone/pertanian/) atau unit drone publish
+        // hanya karena path-nya pernah tercatat di peta redirect lama.
+        $is_active_drone_entity = ($type === 'term' && (($object->taxonomy ?? '') === 'kategori_drone') && ((int) ($object->count ?? 0)) > 0)
+            || ($type === 'post' && (($object->post_type ?? '') === 'drone') && (($object->post_status ?? '') === 'publish'));
+
+        if (!$is_active_drone_entity) {
+            $zombie_map = fds_get_legacy_zombie_redirect_map();
+            if (isset($zombie_map[$slug])) {
+                return false;
+            }
         }
     }
 
@@ -2929,9 +3068,15 @@ add_filter('rank_math/sitemap/entry', function ($url, $type, $object) {
         ) {
             return false;
         }
-        $zombie_map = fds_get_legacy_zombie_redirect_map();
-        if (isset($zombie_map[$parsed_path])) {
-            return false;
+        $is_active_drone_entity_url = is_object($object) && (
+            ($type === 'term' && (($object->taxonomy ?? '') === 'kategori_drone') && ((int) ($object->count ?? 0)) > 0)
+            || ($type === 'post' && (($object->post_type ?? '') === 'drone') && (($object->post_status ?? '') === 'publish'))
+        );
+        if (!$is_active_drone_entity_url) {
+            $zombie_map = fds_get_legacy_zombie_redirect_map();
+            if (isset($zombie_map[$parsed_path])) {
+                return false;
+            }
         }
     }
     return $url;
@@ -3106,11 +3251,40 @@ add_action('template_redirect', function () {
     }
 
     // 0b. Redirect 301 Halaman Zombie Elementor/WooCommerce Lama (Anti-Kanibalisasi Keyword "drone pertanian")
-    $zombie_map = fds_get_legacy_zombie_redirect_map();
-    if (isset($zombie_map[$path_lower])) {
+    // Peta lama tidak boleh membajak kategori/produk drone yang benar-benar ada (mis. kategori baru "pertanian").
+    $zombie_map         = fds_get_legacy_zombie_redirect_map();
+    $is_live_drone_page = !is_404() && (is_tax('kategori_drone') || is_singular('drone'));
+    if (!$is_live_drone_page && isset($zombie_map[$path_lower])) {
         header('X-Robots-Tag: noindex, nofollow', true);
-        wp_safe_redirect(home_url($zombie_map[$path_lower]), 301);
+        $zombie_target = home_url($zombie_map[$path_lower]);
+        if (function_exists(__NAMESPACE__ . '\\fds_normalize_drone_link')) {
+            $zombie_target = fds_normalize_drone_link($zombie_target);
+        }
+        wp_safe_redirect($zombie_target, 301);
         exit;
+    }
+
+    // 0b-2. Slug kategori yang sudah diganti/dihapus di WP Admin → 301 ke kategori aktif (riwayat slug + alias peran).
+    if (is_404()) {
+        if (preg_match('#^kategori-drone/?$#', $path_lower)) {
+            wp_safe_redirect(home_url('/produk/'), 301);
+            exit;
+        }
+        if (preg_match('#^kategori-drone/([^/]+)/?$#', $path_lower, $kd_m) && function_exists(__NAMESPACE__ . '\\fds_get_drone_category_url')) {
+            wp_safe_redirect(fds_get_drone_category_url($kd_m[1]), 301);
+            exit;
+        }
+        if (preg_match('#^category/(?:.+/)?([^/]+)/?$#', $path_lower, $bc_m)) {
+            $slug_history = get_option('fds_term_slug_history', []);
+            $bc_term_id   = is_array($slug_history) ? (int) ($slug_history['category'][$bc_m[1]] ?? 0) : 0;
+            if ($bc_term_id > 0) {
+                $bc_link = get_term_link($bc_term_id, 'category');
+                if (is_string($bc_link) && $bc_link !== '') {
+                    wp_safe_redirect($bc_link, 301);
+                    exit;
+                }
+            }
+        }
     }
 
     // 0c. Tangani Akses ke Arsip CPT Drone & REBO (Alihkan ke Katalog Produk /produk/)
@@ -3129,15 +3303,15 @@ add_action('template_redirect', function () {
     // 0c-2. Tangani Wildcard URL Legacy Agrea (mis. /drone-pertanian-agrea-15/, /drone/agrea-15/, /agrea-10/)
     if (preg_match('#^(drone/)?(drone-pertanian-)?agrea(-?(\d+))?/?$#i', $path_lower, $ag_m)) {
         header('X-Robots-Tag: noindex, nofollow', true);
-        $target_ferto = (!empty($ag_m[4]) && $ag_m[4] === '10') ? '/drone/ferto-10l/' : '/drone/ferto-15l/';
-        wp_safe_redirect(home_url($target_ferto), 301);
+        $target_ferto = (!empty($ag_m[4]) && $ag_m[4] === '10') ? 'ferto-10l' : 'ferto-15l';
+        wp_safe_redirect(function_exists(__NAMESPACE__ . '\\fds_get_drone_url') ? fds_get_drone_url($target_ferto) : home_url('/drone/' . $target_ferto . '/'), 301);
         exit;
     }
 
     // 0d. Tangani Typo Slug Drone Non-Eksisten (seperti /drone/ferto-20l/ -> /drone/ferto-15l/)
     if (preg_match('#^(drone/)?ferto-20l?/?$#i', $path_lower)) {
         header('X-Robots-Tag: noindex, nofollow', true);
-        wp_safe_redirect(home_url('/drone/ferto-15l/'), 301);
+        wp_safe_redirect(function_exists(__NAMESPACE__ . '\\fds_get_drone_url') ? fds_get_drone_url('ferto-15l') : home_url('/drone/ferto-15l/'), 301);
         exit;
     }
 
@@ -3263,7 +3437,10 @@ add_filter('robots_txt', function ($output, $public) {
         $rules[] = "User-agent: GPTBot\nAllow: /";
         $rules[] = "User-agent: OAI-SearchBot\nAllow: /";
         $rules[] = "User-agent: ClaudeBot\nAllow: /";
+        $rules[] = "User-agent: Claude-SearchBot\nAllow: /";
+        $rules[] = "User-agent: Claude-User\nAllow: /";
         $rules[] = "User-agent: PerplexityBot\nAllow: /";
+        $rules[] = "User-agent: PerplexityUser\nAllow: /";
         $rules[] = "User-agent: Google-Extended\nAllow: /";
         $rules[] = "User-agent: Applebot\nAllow: /";
         $rules[] = "User-agent: Applebot-Extended\nAllow: /";
@@ -3288,7 +3465,7 @@ add_filter('robots_txt', function ($output, $public) {
  * - $full = true (/llms-full.txt): Complete knowledge corpus (about, 9 full UAV specs, 6 sectors, 3 categories, matrices, blog posts & FAQs)
  */
 function fds_build_llms_txt_content(bool $full = false): string {
-    $cache_key = $full ? 'fds_llms_full_txt_cache_v5' : 'fds_llms_txt_cache_v5';
+    $cache_key = $full ? 'fds_llms_full_txt_cache_v7' : 'fds_llms_txt_cache_v7';
     $cached    = get_transient($cache_key);
     if (is_string($cached) && $cached !== '') {
         return $cached;
@@ -3449,7 +3626,9 @@ function fds_build_llms_txt_content(bool $full = false): string {
         $out[] = "> PT Karya Solusi Angkasa (Full Drone Solutions / FDS) adalah produsen pesawat tanpa awak (UAV) resmi berbadan hukum PT di Indonesia sejak 2019, bersertifikat sistem mutu ISO 9001:2015, TKDN + BMP 60,74% untuk lini drone pertanian seri FERTO, serta SNI 9199:2023 pada FERTO 15 dan FERTO 22. FDS beroperasi di Sleman, D.I. Yogyakarta dengan fokus manufaktur UAV, jasa foto udara & survey LiDAR, konsultasi GIS enterprise, serta pemetaan kawasan strategis.";
         $out[] = "";
         $out[] = "## Korpus Teknis Lengkap & Peta Situs";
-        $out[] = "- [llms-full.txt]({$home_url}llms-full.txt): Dokumentasi teknis lengkap meliputi profil PT Karya Solusi Angkasa, tabel spesifikasi penuh 9 model UAV, rincian 6 sektor industri & 3 kategori layanan, format deliverables geospasial, FAQ lengkap, dan daftar artikel Newsroom.";
+        $uav_count_txt     = count($uav_records) . ' model UAV';
+        $payload_count_txt = !empty($payload_records) ? (' & ' . count($payload_records) . ' perangkat sensor/payload mitra') : '';
+        $out[] = "- [llms-full.txt]({$home_url}llms-full.txt): Dokumentasi teknis lengkap meliputi profil PT Karya Solusi Angkasa, tabel spesifikasi penuh {$uav_count_txt}{$payload_count_txt}, rincian 6 sektor industri & 3 kategori layanan, format deliverables geospasial, FAQ lengkap, dan daftar artikel Newsroom.";
         $out[] = "- [XML Sitemap Index]({$home_url}sitemap_index.xml): Indeks peta situs resmi yang diperbarui otomatis.";
         $out[] = "";
         $out[] = "## Fakta Entitas & Kepatuhan Resmi";
@@ -3839,9 +4018,22 @@ function fds_build_llms_txt_content(bool $full = false): string {
         $out[] = "";
         $out[] = "- [Beranda FDS]({$home_url}): Profil perusahaan dan ekosistem UAV Indonesia.";
         $out[] = "- [Katalog Produk Drone]({$home_url}produk/): Indeks seri FERTO, DELTAV, MULTIPURPOSE, dan DELFRO.";
-        $out[] = "- [Kategori Agrikultur]({$home_url}kategori-drone/agrikultur/): Seri sprayer & spreader FERTO 5L–50L.";
-        $out[] = "- [Kategori Pemetaan & GIS]({$home_url}kategori-drone/pemetaan-gis/): Fixed-Wing VTOL DELTAV dan MULTIPURPOSE.";
-        $out[] = "- [Kategori Kargo Logistik]({$home_url}kategori-drone/kargo/): Drone kargo otonom DELFRO.";
+        // Daftar kategori dibaca langsung dari WP Admin (Produk Drone → Kategori Drone), bukan slug tertulis di kode.
+        $llms_cat_terms = get_terms(['taxonomy' => 'kategori_drone', 'hide_empty' => true]);
+        if (!is_wp_error($llms_cat_terms)) {
+            foreach ($llms_cat_terms as $llms_cat) {
+                if (stripos((string) $llms_cat->slug, 'rebo') !== false) {
+                    continue;
+                }
+                $llms_cat_link = get_term_link($llms_cat);
+                if (!is_string($llms_cat_link) || $llms_cat_link === '') {
+                    continue;
+                }
+                $llms_cat_desc = fds_decode_text((string) $llms_cat->description);
+                $out[] = '- [Kategori ' . fds_decode_text((string) $llms_cat->name) . "]({$llms_cat_link})"
+                    . ($llms_cat_desc !== '' ? ': ' . $llms_cat_desc : ': ' . (int) $llms_cat->count . ' produk.');
+            }
+        }
         $out[] = "- [Bandingkan Spesifikasi Drone]({$home_url}bandingkan/): Alat komparasi model UAV.";
         $out[] = "- [Hub Layanan UAV]({$home_url}layanan/): Pusat layanan pemetaan, LiDAR, GIS, inspeksi, dan pelatihan.";
         $out[] = "- [Tentang Kami]({$home_url}tentang-kami/): Sejarah PT Karya Solusi Angkasa sejak 2019 dan fasilitas Yogyakarta.";
@@ -3936,8 +4128,10 @@ function fds_purge_ai_and_seo_caches(bool $purge_litespeed = true, bool $immedia
             'fds_llms_txt_cache_v2',
             'fds_llms_txt_cache_v3',
             'fds_llms_txt_cache_v4',
-            'fds_llms_txt_cache_v5',
-            'fds_llms_full_txt_cache_v5',
+            'fds_llms_txt_cache_v6',
+            'fds_llms_full_txt_cache_v6',
+            'fds_llms_txt_cache_v7',
+            'fds_llms_full_txt_cache_v7',
             'fds_mega_menu_data',
             'fds_mega_menu_data_v2',
             'fds_mega_menu_data_v3',
@@ -4002,8 +4196,9 @@ function fds_purge_ai_and_seo_caches(bool $purge_litespeed = true, bool $immedia
             fds_get_kategori_drone_ui_content(true);
         }
         if (function_exists(__NAMESPACE__ . '\\fds_get_kategori_drone_catalog_content')) {
-            foreach (['agrikultur', 'pemetaan-gis', 'kargo'] as $kt_slug) {
-                fds_get_kategori_drone_catalog_content($kt_slug, null, true);
+            $purge_kat_slugs = get_terms(['taxonomy' => 'kategori_drone', 'hide_empty' => false, 'fields' => 'slugs']);
+            foreach ((is_wp_error($purge_kat_slugs) ? [] : (array) $purge_kat_slugs) as $kt_slug) {
+                fds_get_kategori_drone_catalog_content((string) $kt_slug, null, true);
             }
         }
         if (function_exists(__NAMESPACE__ . '\\fds_get_drone_detail_ui')) {
@@ -4176,18 +4371,20 @@ add_action('init', function () {
         exit;
     }
 
-    // Ensure static physical llms.txt & llms-full.txt on disk are always refreshed to version 5.0
+    // Ensure static physical llms.txt & llms-full.txt on disk are always refreshed to version 6.1
     if (defined('ABSPATH') && is_writable(ABSPATH)) {
         $llms_disk_ver = get_option('fds_llms_version_disk', '0');
-        if ($llms_disk_ver !== '5.0' || isset($_GET['refresh_llms'])) {
+        if ($llms_disk_ver !== '6.1' || isset($_GET['refresh_llms'])) {
             delete_transient('fds_llms_txt_cache_v2');
             delete_transient('fds_llms_txt_cache_v3');
             delete_transient('fds_llms_txt_cache_v4');
-            delete_transient('fds_llms_txt_cache_v5');
-            delete_transient('fds_llms_full_txt_cache_v5');
+            delete_transient('fds_llms_txt_cache_v6');
+            delete_transient('fds_llms_full_txt_cache_v6');
+            delete_transient('fds_llms_txt_cache_v7');
+            delete_transient('fds_llms_full_txt_cache_v7');
             fds_build_llms_txt_content(false);
             fds_build_llms_txt_content(true);
-            update_option('fds_llms_version_disk', '5.0');
+            update_option('fds_llms_version_disk', '6.1');
         }
     }
 

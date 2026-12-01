@@ -124,8 +124,8 @@ function fds_flush_layanan_cache(): void {
     delete_transient('fds_bandingkan_catalog_cache_v4');
     delete_transient('fds_llms_txt_cache_v3');
     delete_transient('fds_llms_txt_cache_v4');
-    delete_transient('fds_llms_txt_cache_v5');
-    delete_transient('fds_llms_full_txt_cache_v5');
+    delete_transient('fds_llms_txt_cache_v6');
+    delete_transient('fds_llms_full_txt_cache_v6');
 
     if (function_exists(__NAMESPACE__ . '\\fds_get_layanan_sectors')) {
         fds_get_layanan_sectors(true);

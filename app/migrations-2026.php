@@ -581,8 +581,8 @@ HTML;
             'fds_llms_txt_cache_v2',
             'fds_llms_txt_cache_v3',
             'fds_llms_txt_cache_v4',
-            'fds_llms_txt_cache_v5',
-            'fds_llms_full_txt_cache_v5',
+            'fds_llms_txt_cache_v6',
+            'fds_llms_full_txt_cache_v6',
         ];
         foreach ($transients as $tk) {
             delete_transient($tk);

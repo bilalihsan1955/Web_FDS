@@ -569,7 +569,11 @@ function fds_sort_drone_category_groups(array $groups): array {
                 'tier'   => $tier,
                 'ord'    => $ord,
                 'negcnt' => -$cnt,
-                'core'   => $core_fallback[$slug] ?? 99,
+                'core'   => $core_fallback[$slug] ?? (
+                    ['agri' => 1, 'mapping' => 2, 'cargo' => 3, 'payload' => 4][
+                        $tid > 0 && function_exists(__NAMESPACE__ . '\\fds_get_drone_category_role') ? fds_get_drone_category_role($tid) : ''
+                    ] ?? 99
+                ),
                 'tid'    => $tid > 0 ? $tid : PHP_INT_MAX,
                 'name'   => $name,
             ];
@@ -1381,8 +1385,8 @@ function fds_purge_drone_catalog_caches(): void {
     delete_transient('fds_bandingkan_catalog_cache_v4');
     delete_transient('fds_bandingkan_catalog_cache_v5');
     delete_transient('fds_llms_txt_cache_v4');
-    delete_transient('fds_llms_txt_cache_v5');
-    delete_transient('fds_llms_full_txt_cache_v5');
+    delete_transient('fds_llms_txt_cache_v6');
+    delete_transient('fds_llms_full_txt_cache_v6');
     if (function_exists(__NAMESPACE__ . '\\fds_purge_ai_and_seo_caches')) {
         fds_purge_ai_and_seo_caches(false);
     } elseif (function_exists('has_action') && has_action('litespeed_purge_all')) {
@@ -1441,6 +1445,359 @@ function fds_get_drone_model_key($post_id): string {
 
     return $slug ?: 'custom';
 }
+
+// =========================================================================
+// RESOLVER URL DINAMIS PRODUK & KATEGORI DRONE (TAHAN PERUBAHAN SLUG)
+// Tim non-teknis boleh mengganti nama/slug produk dan kategori di WP Admin.
+// Semua tautan internal tema mengikuti otomatis lewat fungsi di bawah ini,
+// sehingga tidak ada lagi URL kategori/produk yang ditulis mati di kode.
+// =========================================================================
+
+/**
+ * Peran inti kategori drone yang dirujuk tema: agri | mapping | cargo | payload.
+ * Urutan penentuan: term meta `fds_cat_kind` = payload, lalu kata kunci slug + nama kategori.
+ */
+function fds_get_drone_category_role($term): string {
+    if (is_numeric($term)) {
+        $term = get_term((int) $term, 'kategori_drone');
+    } elseif (is_string($term)) {
+        $term = get_term_by('slug', $term, 'kategori_drone');
+    }
+    if (!$term instanceof \WP_Term) {
+        return '';
+    }
+    if ((string) get_term_meta($term->term_id, 'fds_cat_kind', true) === 'payload') {
+        return 'payload';
+    }
+
+    $hay = strtolower($term->slug . ' ' . $term->name);
+    if (preg_match('/agri|pertanian|sprayer|spreader|ferto/', $hay)) {
+        return 'agri';
+    }
+    if (preg_match('/kargo|cargo|logistik|delfro/', $hay)) {
+        return 'cargo';
+    }
+    if (preg_match('/peta|gis|mapping|survei|survey|vtol|deltav|avero|inspeksi/', $hay)) {
+        return 'mapping';
+    }
+    if (preg_match('/sensor|kamera|payload|lidar|gimbal/', $hay)) {
+        return 'payload';
+    }
+    return '';
+}
+
+/**
+ * Slug lama/alternatif yang pernah dipakai tema atau WP Admin, dipetakan ke peran kategori.
+ */
+function fds_get_drone_category_role_aliases(): array {
+    return [
+        'agri'            => 'agri',
+        'agrikultur'      => 'agri',
+        'pertanian'       => 'agri',
+        'drone-pertanian' => 'agri',
+        'agriculture'     => 'agri',
+        'mapping'         => 'mapping',
+        'pemetaan'        => 'mapping',
+        'pemetaan-gis'    => 'mapping',
+        'cargo'           => 'cargo',
+        'kargo'           => 'cargo',
+        'logistik'        => 'cargo',
+        'payload'         => 'payload',
+        'sensor-payload'  => 'payload',
+        'kamera-sensor'   => 'payload',
+    ];
+}
+
+/**
+ * Cari term kategori drone dari slug aktif, slug lama (riwayat WP Admin), atau peran/alias.
+ */
+function fds_find_drone_category_term(string $slug_or_role): ?\WP_Term {
+    static $memo = [];
+    $key = strtolower(trim($slug_or_role, " /\t\n\r"));
+    if ($key === '' || !taxonomy_exists('kategori_drone')) {
+        return null; // Taksonomi belum terdaftar (dipanggil sebelum init): jangan di-memo.
+    }
+    if (array_key_exists($key, $memo)) {
+        return $memo[$key];
+    }
+
+    $found = get_term_by('slug', $key, 'kategori_drone');
+    if (!$found instanceof \WP_Term) {
+        $found   = null;
+        $history = get_option('fds_term_slug_history', []);
+        $hist_id = is_array($history) ? (int) ($history['kategori_drone'][$key] ?? 0) : 0;
+        if ($hist_id > 0) {
+            $hist_term = get_term($hist_id, 'kategori_drone');
+            if ($hist_term instanceof \WP_Term) {
+                $found = $hist_term;
+            }
+        }
+    }
+
+    if (!$found) {
+        $aliases = fds_get_drone_category_role_aliases();
+        $role    = $aliases[$key] ?? '';
+        if ($role !== '') {
+            $terms = get_terms([
+                'taxonomy'   => 'kategori_drone',
+                'hide_empty' => false,
+                'orderby'    => 'count',
+                'order'      => 'DESC',
+            ]);
+            if (!is_wp_error($terms)) {
+                foreach ($terms as $cand) {
+                    if (stripos((string) $cand->slug, 'rebo') !== false) {
+                        continue;
+                    }
+                    if (fds_get_drone_category_role($cand) === $role) {
+                        $found = $cand;
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    $memo[$key] = $found;
+    return $found;
+}
+
+/**
+ * URL arsip kategori drone yang berlaku saat ini. Fallback aman: /produk/ (bukan 404).
+ */
+function fds_get_drone_category_url(string $slug_or_role): string {
+    $term = fds_find_drone_category_term($slug_or_role);
+    if ($term) {
+        $link = get_term_link($term);
+        if (is_string($link) && $link !== '') {
+            return $link;
+        }
+    }
+    return home_url('/produk/');
+}
+
+/**
+ * Cari ID produk drone dari slug aktif, slug lama (_wp_old_slug), atau kunci model (mis. 'deltav', 'ferto-15l').
+ */
+function fds_find_drone_post_id(string $key): int {
+    static $memo = [];
+    $key = strtolower(trim($key, " /\t\n\r"));
+    if ($key === '' || !post_type_exists('drone')) {
+        return 0; // CPT belum terdaftar (dipanggil sebelum init): jangan di-memo.
+    }
+    if (isset($memo[$key])) {
+        return $memo[$key];
+    }
+
+    $id     = 0;
+    $direct = get_page_by_path($key, OBJECT, 'drone');
+    if ($direct && $direct->post_status === 'publish') {
+        $id = (int) $direct->ID;
+    }
+
+    if ($id === 0) {
+        $old = get_posts([
+            'post_type'      => 'drone',
+            'post_status'    => 'publish',
+            'posts_per_page' => 1,
+            'fields'         => 'ids',
+            'meta_key'       => '_wp_old_slug',
+            'meta_value'     => $key,
+            'no_found_rows'  => true,
+        ]);
+        if (!empty($old)) {
+            $id = (int) $old[0];
+        }
+    }
+
+    if ($id === 0) {
+        $all = get_posts([
+            'post_type'      => 'drone',
+            'post_status'    => 'publish',
+            'posts_per_page' => -1,
+            'fields'         => 'ids',
+            'orderby'        => ['menu_order' => 'ASC', 'date' => 'ASC'],
+            'no_found_rows'  => true,
+        ]);
+        foreach ($all as $pid) {
+            if (fds_get_drone_model_key((int) $pid) === $key) {
+                $id = (int) $pid;
+                break;
+            }
+        }
+    }
+
+    $memo[$key] = $id;
+    return $id;
+}
+
+/**
+ * URL produk drone yang berlaku saat ini. Fallback aman: /produk/ (bukan 404).
+ */
+function fds_get_drone_url(string $key): string {
+    $id = fds_find_drone_post_id($key);
+    if ($id > 0) {
+        $link = get_permalink($id);
+        if (is_string($link) && $link !== '') {
+            return $link;
+        }
+    }
+    return home_url('/produk/');
+}
+
+/**
+ * Perbarui satu URL internal /kategori-drone/{slug}/ atau /drone/{slug}/ yang slug-nya sudah tidak aktif.
+ * URL yang masih valid, URL eksternal, dan URL lain dikembalikan apa adanya.
+ */
+function fds_normalize_drone_link(string $url): string {
+    $raw = trim($url);
+    if ($raw === '' || (stripos($raw, '/kategori-drone/') === false && stripos($raw, '/drone/') === false)) {
+        return $url;
+    }
+
+    $parts = wp_parse_url($raw);
+    if (!is_array($parts)) {
+        return $url;
+    }
+    $host      = strtolower((string) ($parts['host'] ?? ''));
+    $home_host = strtolower((string) wp_parse_url(home_url('/'), PHP_URL_HOST));
+    if ($host !== '' && $host !== $home_host) {
+        return $url;
+    }
+
+    $path   = (string) ($parts['path'] ?? '');
+    $suffix = (isset($parts['query']) ? '?' . $parts['query'] : '') . (isset($parts['fragment']) ? '#' . $parts['fragment'] : '');
+
+    if (preg_match('#^/kategori-drone/([^/]+)/?$#i', $path, $m)) {
+        $slug = strtolower($m[1]);
+        if (get_term_by('slug', $slug, 'kategori_drone') instanceof \WP_Term) {
+            return $url;
+        }
+        return fds_get_drone_category_url($slug) . $suffix;
+    }
+
+    if (preg_match('#^/drone/([^/]+)/?$#i', $path, $m)) {
+        $slug   = strtolower($m[1]);
+        $direct = get_page_by_path($slug, OBJECT, 'drone');
+        if ($direct && $direct->post_status === 'publish') {
+            return $url;
+        }
+        return fds_get_drone_url($slug) . $suffix;
+    }
+
+    return $url;
+}
+
+/**
+ * Terapkan fds_normalize_drone_link() secara rekursif pada data konten (array, URL tunggal, atau HTML ber-href).
+ */
+function fds_normalize_drone_links_deep($data) {
+    if (is_array($data)) {
+        foreach ($data as $k => $v) {
+            $data[$k] = fds_normalize_drone_links_deep($v);
+        }
+        return $data;
+    }
+    if (!is_string($data) || $data === '' || (stripos($data, '/kategori-drone/') === false && stripos($data, '/drone/') === false)) {
+        return $data;
+    }
+
+    if (stripos($data, 'href=') !== false) {
+        return (string) preg_replace_callback('#href=(["\'])([^"\']+)\1#i', static function ($m) {
+            $orig = html_entity_decode($m[2], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            $new  = fds_normalize_drone_link($orig);
+            if ($new === $orig) {
+                return $m[0];
+            }
+            return 'href=' . $m[1] . esc_url($new) . $m[1];
+        }, $data);
+    }
+
+    $trimmed = trim($data);
+    if (preg_match('#^(https?://\S+|/\S*)$#i', $trimmed)) {
+        return fds_normalize_drone_link($trimmed);
+    }
+    return $data;
+}
+
+/**
+ * Catat slug lama setiap kali slug kategori (drone atau blog) diubah di WP Admin,
+ * supaya URL lama otomatis di-redirect 301 ke URL baru dan konten Konten Katalog ikut terbawa.
+ */
+add_action('edit_terms', function ($term_id, $taxonomy) {
+    if (!in_array($taxonomy, ['kategori_drone', 'category'], true)) {
+        return;
+    }
+    $before = get_term((int) $term_id, $taxonomy);
+    if ($before instanceof \WP_Term) {
+        $GLOBALS['fds_prev_term_slugs'][$taxonomy][(int) $term_id] = (string) $before->slug;
+    }
+}, 10, 2);
+
+add_action('edited_term', function ($term_id, $tt_id, $taxonomy) {
+    $old_slug = (string) ($GLOBALS['fds_prev_term_slugs'][$taxonomy][(int) $term_id] ?? '');
+    if ($old_slug === '') {
+        return;
+    }
+    $after = get_term((int) $term_id, $taxonomy);
+    if (!$after instanceof \WP_Term || $after->slug === $old_slug) {
+        return;
+    }
+
+    $history = get_option('fds_term_slug_history', []);
+    if (!is_array($history)) {
+        $history = [];
+    }
+    $history[$taxonomy][$old_slug] = (int) $term_id;
+    unset($history[$taxonomy][$after->slug]);
+    update_option('fds_term_slug_history', $history, false);
+
+    // Salin konten "Konten Katalog" ke kunci slug baru tanpa menghapus data lama (non-destruktif).
+    if ($taxonomy === 'kategori_drone' && function_exists(__NAMESPACE__ . '\\fds_get_kat_drone_option_key')) {
+        $old_key = fds_get_kat_drone_option_key($old_slug);
+        $new_key = fds_get_kat_drone_option_key($after->slug);
+        $old_val = get_option($old_key, null);
+        if (is_array($old_val) && get_option($new_key, null) === null) {
+            update_option($new_key, $old_val, false);
+        }
+    }
+}, 10, 3);
+
+/**
+ * Bersihkan canonical produk drone yang ditulis otomatis oleh versi tema lama dan sekarang basi
+ * (sama dengan permalink saat ini, atau menunjuk slug lama milik produk yang sama).
+ * Canonical yang diisi manual ke URL lain tidak disentuh.
+ */
+add_action('admin_init', function () {
+    if (get_option('fds_drone_canonical_cleanup_v1') || !current_user_can('manage_options')) {
+        return;
+    }
+    $ids = get_posts([
+        'post_type'      => 'drone',
+        'post_status'    => 'any',
+        'posts_per_page' => -1,
+        'fields'         => 'ids',
+        'no_found_rows'  => true,
+    ]);
+    foreach ($ids as $pid) {
+        $current_path = trailingslashit((string) wp_parse_url((string) get_permalink($pid), PHP_URL_PATH));
+        $old_paths    = [];
+        foreach ((array) get_post_meta($pid, '_wp_old_slug') as $old_slug) {
+            $old_paths[] = '/drone/' . trim((string) $old_slug, '/') . '/';
+        }
+        foreach (['rank_math_canonical_url', '_yoast_wpseo_canonical'] as $meta_key) {
+            $stored = trim((string) get_post_meta($pid, $meta_key, true));
+            if ($stored === '') {
+                continue;
+            }
+            $stored_path = trailingslashit((string) wp_parse_url($stored, PHP_URL_PATH));
+            if ($stored_path === $current_path || in_array($stored_path, $old_paths, true)) {
+                delete_post_meta($pid, $meta_key);
+            }
+        }
+    }
+    update_option('fds_drone_canonical_cleanup_v1', gmdate('c'), false);
+});
 
 /**
  * Unique 250-400 Word Model Field Guide & Model-Specific FAQs (100% synced with JSON-LD FAQPage)
@@ -1958,8 +2315,20 @@ function fds_sync_drone_rank_math_seo($post_id, bool $force_content = false, boo
         $durasi !== '' ? "durasi {$durasi}" : '',
     ]);
     $specs_phrase = !empty($specs_parts) ? implode(', ', $specs_parts) : 'performa operasional tinggi';
+    $sync_profile = function_exists(__NAMESPACE__ . '\\fds_get_drone_product_profile') ? fds_get_drone_product_profile((int) $post_id) : [];
+    $is_payload   = !empty($sync_profile['is_payload']);
+    if ($is_payload) {
+        $is_ferto = false;
+        $has_sni  = false;
+    }
 
-    if ($is_ferto || strpos($cat_lower, 'agri') !== false) {
+    if ($is_payload) {
+        // Produk sensor/kamera/payload pabrikan mitra: jangan diklaim "buatan PT Karya Solusi Angkasa".
+        $payload_bit = $payload !== '' ? " ({$payload})" : '';
+        $focus_kw    = "{$model_lower}, sensor {$model_lower}, integrasi payload uav, sensor drone industri, full drone solutions";
+        $raw_title   = "{$model_base} — Sensor Integrasi UAV | FDS";
+        $raw_desc    = "Spesifikasi {$model_base}{$payload_bit}. Perangkat {$kategori} pabrikan mitra dengan dukungan integrasi UAV & kalibrasi FDS.";
+    } elseif ($is_ferto || strpos($cat_lower, 'agri') !== false) {
         if ($has_sni) {
             $focus_kw  = "{$model_lower}, drone pertanian {$model_lower}, jual drone pertanian, drone sprayer tkdn sni, produsen uav indonesia";
             $raw_title = "{$model_base} — Drone Pertanian TKDN & SNI | FDS";
@@ -2000,9 +2369,8 @@ function fds_sync_drone_rank_math_seo($post_id, bool $force_content = false, boo
     if ($force_meta || !get_post_meta($post_id, 'rank_math_description', true)) {
         update_post_meta($post_id, 'rank_math_description', $seo_desc);
     }
-    if ($force_meta || !get_post_meta($post_id, 'rank_math_canonical_url', true)) {
-        update_post_meta($post_id, 'rank_math_canonical_url', $permalink);
-    }
+    // Canonical sengaja TIDAK disimpan sebagai meta: Rank Math memakai permalink aktif secara otomatis,
+    // sehingga canonical tidak basi ketika slug produk diganti di WP Admin.
     if ($force_meta || !get_post_meta($post_id, 'rank_math_facebook_title', true)) {
         update_post_meta($post_id, 'rank_math_facebook_title', $seo_title);
     }
@@ -2042,9 +2410,6 @@ function fds_sync_drone_rank_math_seo($post_id, bool $force_content = false, boo
     }
     if ($force_meta || !get_post_meta($post_id, '_yoast_wpseo_metadesc', true)) {
         update_post_meta($post_id, '_yoast_wpseo_metadesc', $seo_desc);
-    }
-    if ($force_meta || !get_post_meta($post_id, '_yoast_wpseo_canonical', true)) {
-        update_post_meta($post_id, '_yoast_wpseo_canonical', $permalink);
     }
 }
 

@@ -35,9 +35,9 @@ add_action('admin_enqueue_scripts', function ($hook) {
 });
 
 function fds_get_kontak_default_guide_html(): string {
-    $u_agri  = esc_url(home_url('/kategori-drone/agrikultur/'));
-    $u_peta  = esc_url(home_url('/kategori-drone/pemetaan-gis/'));
-    $u_kargo = esc_url(home_url('/kategori-drone/kargo/'));
+    $u_agri  = esc_url(fds_get_drone_category_url('agri'));
+    $u_peta  = esc_url(fds_get_drone_category_url('mapping'));
+    $u_kargo = esc_url(fds_get_drone_category_url('cargo'));
     $u_comp  = esc_url(home_url('/bandingkan/'));
     $u_about = esc_url(home_url('/tentang-kami/'));
 
@@ -173,6 +173,9 @@ function fds_get_global_contact(bool $fresh = false) {
         'page_kontak_guide_body'        => (function () {
             $raw = get_option('fds_page_kontak_guide_body', '');
             $val = is_string($raw) && trim($raw) !== '' ? $raw : fds_get_kontak_default_guide_html();
+            if (function_exists(__NAMESPACE__ . '\\fds_normalize_drone_links_deep')) {
+                $val = (string) fds_normalize_drone_links_deep($val);
+            }
             return function_exists('fds_scrub_legacy_text') ? \fds_scrub_legacy_text($val) : $val;
         })(),
     ];

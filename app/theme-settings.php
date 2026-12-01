@@ -648,8 +648,8 @@ function render_navbar_settings_admin_page() {
         delete_transient('fds_bandingkan_catalog_cache_v2');
         delete_transient('fds_bandingkan_catalog_cache_v3');
         delete_transient('fds_bandingkan_catalog_cache_v4');
-        delete_transient('fds_llms_txt_cache_v5');
-        delete_transient('fds_llms_full_txt_cache_v5');
+        delete_transient('fds_llms_txt_cache_v6');
+        delete_transient('fds_llms_full_txt_cache_v6');
 
         // Logo-Logo Footer (Dinamis)
         $footer_logo_height = intval($_POST['fds_footer_logo_height'] ?? 28);
