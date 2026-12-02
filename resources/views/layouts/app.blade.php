@@ -153,58 +153,7 @@
       if (function_exists('App\fds_render_schema_jsonld')) {
         \App\fds_render_schema_jsonld();
       }
-      $fds_track_cfg = function_exists('App\fds_get_tracking_config') ? \App\fds_get_tracking_config() : [];
-      $fds_ga4_id    = $fds_track_cfg['ga4_id'] ?? '';
-      $fds_gtm_id    = $fds_track_cfg['gtm_id'] ?? '';
-      $fds_gads_id   = $fds_track_cfg['gads_id'] ?? '';
-      $fds_gads_lbl  = $fds_track_cfg['gads_label'] ?? '';
-      $fds_meta_px   = $fds_track_cfg['meta_pixel_id'] ?? '';
-      $fds_tracking_js_payload = [
-        'ga4_id'        => $fds_ga4_id,
-        'gtm_id'        => $fds_gtm_id,
-        'gads_id'       => $fds_gads_id,
-        'gads_label'    => $fds_gads_lbl,
-        'meta_pixel_id' => $fds_meta_px,
-      ];
     @endphp
-
-    <script>
-      window.dataLayer = window.dataLayer || [];
-      window.fdsTrackingConfig = {!! wp_json_encode($fds_tracking_js_payload) !!};
-    </script>
-    @if($fds_gtm_id !== '')
-      <script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
-      new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
-      j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
-      'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
-      })(window,document,'script','dataLayer',{!! wp_json_encode($fds_gtm_id) !!});</script>
-    @endif
-    @if($fds_ga4_id !== '' || $fds_gads_id !== '')
-      @php $gtag_primary = $fds_ga4_id !== '' ? $fds_ga4_id : $fds_gads_id; @endphp
-      <script async src="https://www.googletagmanager.com/gtag/js?id={{ urlencode($gtag_primary) }}"></script>
-      <script>
-        window.dataLayer = window.dataLayer || [];
-        function gtag(){dataLayer.push(arguments);}
-        gtag('js', new Date());
-        @if($fds_ga4_id !== '')
-        gtag('config', {!! wp_json_encode($fds_ga4_id) !!});
-        @endif
-        @if($fds_gads_id !== '')
-        gtag('config', {!! wp_json_encode($fds_gads_id) !!});
-        @endif
-      </script>
-    @endif
-    @if($fds_meta_px !== '')
-      <script>
-        !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
-        n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;
-        n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;
-        t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,
-        document,'script','https://connect.facebook.net/en_US/fbevents.js');
-        fbq('init', {!! wp_json_encode($fds_meta_px) !!});
-        fbq('track', 'PageView');
-      </script>
-    @endif
 
     <?php do_action('get_header'); ?>
     <?php wp_head(); ?>
@@ -212,9 +161,6 @@
 
   <body <?php body_class('bg-[#f5f5f7] text-[#1d1d1f] antialiased'); ?>>
     <?php wp_body_open(); ?>
-    @if(!empty($fds_gtm_id))
-      <noscript><iframe src="https://www.googletagmanager.com/ns.html?id={{ urlencode($fds_gtm_id) }}" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
-    @endif
 
     @php
       // 100% Dynamic WP Query from 'kategori_drone' Taxonomy & 'drone' CPT (Cached via Transient v5)

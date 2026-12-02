@@ -95,6 +95,8 @@ add_filter('litespeed_optm_js_exc', function ($excludes) {
     $excludes = is_array($excludes) ? $excludes : [];
     $excludes[] = 'public/build/assets/';
     $excludes[] = 'fds-theme/public/build/';
+    $excludes[] = 'googletagmanager.com/gtag/js';
+    $excludes[] = 'googletagmanager.com/gtm.js';
     return $excludes;
 });
 
@@ -280,3 +282,207 @@ if (!function_exists('App\fds_img')) {
         return !empty($val) ? $val : $default;
     }
 }
+
+// =========================================================================
+// GOOGLE ANALYTICS 4 (GA4) & GLOBAL TRACKING — SINGLE SOURCE OF TRUTH
+// =========================================================================
+
+if (!defined('GA4_MEASUREMENT_ID')) {
+    $fds_env_ga4 = $_ENV['GA4_MEASUREMENT_ID']
+        ?? $_SERVER['GA4_MEASUREMENT_ID']
+        ?? (function_exists('getenv') ? (string) getenv('GA4_MEASUREMENT_ID') : '');
+    $fds_env_ga4 = is_string($fds_env_ga4) ? trim($fds_env_ga4) : '';
+    define('GA4_MEASUREMENT_ID', $fds_env_ga4 !== '' ? $fds_env_ga4 : 'G-XXXXXXXXXX');
+}
+
+if (!defined('GA4_FORCE_ENABLE')) {
+    $fds_env_ga4_force = $_ENV['GA4_FORCE_ENABLE']
+        ?? $_SERVER['GA4_FORCE_ENABLE']
+        ?? (function_exists('getenv') ? (string) getenv('GA4_FORCE_ENABLE') : '');
+    define('GA4_FORCE_ENABLE', filter_var($fds_env_ga4_force, FILTER_VALIDATE_BOOLEAN));
+}
+
+if (!defined('GA4_ALLOW_ADMIN_TEST')) {
+    define('GA4_ALLOW_ADMIN_TEST', false);
+}
+
+/**
+ * Validasi format resmi Measurement ID GA4 (G-XXXXXXXXXX) serta tolak nilai placeholder.
+ */
+function fds_is_valid_ga4_id(string $id): bool {
+    $clean = strtoupper(trim($id));
+    if (!preg_match('/^G-[A-Z0-9]{6,16}$/', $clean)) {
+        return false;
+    }
+    $suffix = substr($clean, 2);
+    // Tolak placeholder umum seperti G-XXXXXXXXXX, G-0000000000, atau G-1234567890
+    if (preg_match('/^(X+|0+|1234567890)$/', $suffix)) {
+        return false;
+    }
+    return true;
+}
+
+/**
+ * Ambil GA4 Measurement ID aktif (Single Source of Truth):
+ * 1) Konstanta / Environment variable GA4_MEASUREMENT_ID (.env atau wp-config.php)
+ * 2) Fallback WP Option 'fds_ga4_id' (WP Admin -> Pesan Masuk -> Tracking & Konfigurasi Lead)
+ * Mengembalikan '' bila belum ada ID valid (hanya kosong atau placeholder).
+ */
+function fds_get_ga4_measurement_id(): string {
+    if (defined('GA4_MEASUREMENT_ID')) {
+        $const_id = strtoupper(trim((string) GA4_MEASUREMENT_ID));
+        if (fds_is_valid_ga4_id($const_id)) {
+            return $const_id;
+        }
+    }
+
+    $opt_id = strtoupper(trim((string) get_option('fds_ga4_id', '')));
+    if (fds_is_valid_ga4_id($opt_id)) {
+        return $opt_id;
+    }
+
+    return '';
+}
+
+/**
+ * Pastikan environment adalah produksi nyata (bukan lokal, staging, atau domain uji).
+ */
+function fds_is_production_tracking_env(): bool {
+    if (defined('GA4_FORCE_ENABLE') && GA4_FORCE_ENABLE === true) {
+        return true;
+    }
+
+    if (function_exists('wp_get_environment_type') && wp_get_environment_type() !== 'production') {
+        return false;
+    }
+
+    $host = strtolower((string) wp_parse_url(home_url('/'), PHP_URL_HOST));
+    if (
+        $host === ''
+        || $host === 'localhost'
+        || $host === '127.0.0.1'
+        || str_ends_with($host, '.local')
+        || str_ends_with($host, '.test')
+        || str_ends_with($host, '.localhost')
+        || $host === 'compro.fulldronesolutions.co.id'
+        || str_starts_with($host, 'staging.')
+        || str_starts_with($host, 'dev.')
+    ) {
+        return false;
+    }
+
+    return true;
+}
+
+/**
+ * Filter akurasi data KPI (Organic Search, Sessions & Bounce Rate):
+ * - Hanya aktif di halaman publik (bukan WP Admin, AJAX, Feed, Preview)
+ * - Mengecualikan pengguna dengan kapabilitas administrator (manage_options)
+ * - Hanya aktif pada environment produksi (kecuali GA4_FORCE_ENABLE === true)
+ */
+function fds_should_render_tracking_scripts(): bool {
+    if (is_admin() || wp_doing_ajax() || is_feed() || is_preview()) {
+        return false;
+    }
+
+    if (!fds_is_production_tracking_env()) {
+        return false;
+    }
+
+    $allow_admin = defined('GA4_ALLOW_ADMIN_TEST') && GA4_ALLOW_ADMIN_TEST === true;
+    if (!$allow_admin && function_exists('current_user_can') && current_user_can('manage_options')) {
+        return false;
+    }
+
+    return (bool) apply_filters('fds_should_render_ga4', true, fds_get_ga4_measurement_id());
+}
+
+/**
+ * Injeksi terpusat Google Analytics 4 (gtag.js), GTM, Google Ads, dan Meta Pixel di dalam <head>.
+ * Dipasang pada hook wp_head prioritas tinggi (2) agar aktif otomatis di seluruh tipe halaman:
+ * Front Page, Pages, Single Posts, Category/Tag Archives, Search, 404, dan seluruh Custom Post Types.
+ * Guard statis menjamin tidak pernah terjadi double-tracking.
+ */
+function fds_render_tracking_head_scripts(): void {
+    static $rendered = false;
+    if ($rendered || is_admin()) {
+        return;
+    }
+    $rendered = true;
+
+    $cfg        = function_exists(__NAMESPACE__ . '\\fds_get_tracking_config') ? fds_get_tracking_config() : [];
+    $can_track  = fds_should_render_tracking_scripts();
+
+    $ga4_id     = $can_track ? fds_get_ga4_measurement_id() : '';
+    $gtm_raw    = $can_track ? strtoupper(trim((string) ($cfg['gtm_id'] ?? ''))) : '';
+    $gtm_id     = ($gtm_raw !== '' && preg_match('/^GTM-[A-Z0-9]{4,16}$/', $gtm_raw)) ? $gtm_raw : '';
+    $gads_raw   = $can_track ? strtoupper(trim((string) ($cfg['gads_id'] ?? ''))) : '';
+    $gads_id    = ($gads_raw !== '' && preg_match('/^AW-[A-Z0-9]{6,16}$/', $gads_raw)) ? $gads_raw : '';
+    $gads_label = $can_track ? trim((string) ($cfg['gads_label'] ?? '')) : '';
+    $meta_px    = $can_track ? trim((string) ($cfg['meta_pixel_id'] ?? '')) : '';
+
+    $payload = [
+        'ga4_id'        => $ga4_id,
+        'gtm_id'        => $gtm_id,
+        'gads_id'       => $gads_id,
+        'gads_label'    => $gads_label,
+        'meta_pixel_id' => $meta_px,
+        'tracking_on'   => $can_track,
+    ];
+
+    echo "\n    <script data-no-optimize=\"1\" data-no-minify=\"1\">window.dataLayer = window.dataLayer || []; window.fdsTrackingConfig = "
+        . wp_json_encode($payload) . ";</script>\n";
+
+    if (!$can_track) {
+        return;
+    }
+
+    if ($gtm_id !== '') {
+        echo "    <!-- Google Tag Manager -->\n";
+        echo "    <script data-no-optimize=\"1\" data-no-minify=\"1\">(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer',"
+            . wp_json_encode($gtm_id) . ");</script>\n";
+    }
+
+    if ($ga4_id !== '' || $gads_id !== '') {
+        $gtag_primary = $ga4_id !== '' ? $ga4_id : $gads_id;
+        echo "    <!-- Google tag (gtag.js) -->\n";
+        echo '    <script data-no-optimize="1" data-no-minify="1" async src="https://www.googletagmanager.com/gtag/js?id='
+            . rawurlencode($gtag_primary) . "\"></script>\n";
+        echo "    <script data-no-optimize=\"1\" data-no-minify=\"1\">\n";
+        echo "      window.dataLayer = window.dataLayer || [];\n";
+        echo "      function gtag(){dataLayer.push(arguments);}\n";
+        echo "      gtag('js', new Date());\n";
+        if ($ga4_id !== '') {
+            echo "      gtag('config', " . wp_json_encode($ga4_id) . ");\n";
+        }
+        if ($gads_id !== '') {
+            echo "      gtag('config', " . wp_json_encode($gads_id) . ");\n";
+        }
+        echo "    </script>\n";
+    }
+
+    if ($meta_px !== '') {
+        echo "    <script>!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init',"
+            . wp_json_encode($meta_px) . ");fbq('track','PageView');</script>\n";
+    }
+}
+add_action('wp_head', __NAMESPACE__ . '\\fds_render_tracking_head_scripts', 2);
+
+/**
+ * Render GTM <noscript> tepat setelah <body> (hanya saat tracking aktif & GTM ID valid).
+ */
+function fds_render_tracking_body_noscript(): void {
+    static $done = false;
+    if ($done || !fds_should_render_tracking_scripts()) {
+        return;
+    }
+    $cfg     = function_exists(__NAMESPACE__ . '\\fds_get_tracking_config') ? fds_get_tracking_config() : [];
+    $gtm_raw = strtoupper(trim((string) ($cfg['gtm_id'] ?? '')));
+    if ($gtm_raw === '' || !preg_match('/^GTM-[A-Z0-9]{4,16}$/', $gtm_raw)) {
+        return;
+    }
+    $done = true;
+    echo '<noscript><iframe src="https://www.googletagmanager.com/ns.html?id='
+        . rawurlencode($gtm_raw) . '" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>' . "\n";
+}
+add_action('wp_body_open', __NAMESPACE__ . '\\fds_render_tracking_body_noscript', 1);

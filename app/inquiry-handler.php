@@ -23,8 +23,18 @@ if (!defined('ABSPATH')) {
 // =========================================================================
 
 function fds_get_tracking_config(): array {
+    $opt_ga4 = trim((string) get_option('fds_ga4_id', ''));
+    $eff_ga4 = function_exists(__NAMESPACE__ . '\\fds_get_ga4_measurement_id')
+        ? fds_get_ga4_measurement_id()
+        : $opt_ga4;
+    $const_ga4_active = defined('GA4_MEASUREMENT_ID')
+        && function_exists(__NAMESPACE__ . '\\fds_is_valid_ga4_id')
+        && fds_is_valid_ga4_id((string) GA4_MEASUREMENT_ID);
+
     return [
-        'ga4_id'                => trim((string) get_option('fds_ga4_id', '')),
+        'ga4_id'                => $eff_ga4,
+        'ga4_option_id'         => $opt_ga4,
+        'ga4_from_const'        => $const_ga4_active,
         'gtm_id'                => trim((string) get_option('fds_gtm_id', '')),
         'gads_id'               => trim((string) get_option('fds_gads_id', '')),
         'gads_label'            => trim((string) get_option('fds_gads_label', '')),
@@ -224,8 +234,12 @@ function fds_render_lead_tracking_settings_page(): void {
                     <tr>
                         <th scope="row"><label for="fds_ga4_id">Google Analytics 4 Measurement ID</label></th>
                         <td>
-                            <input type="text" id="fds_ga4_id" name="fds_ga4_id" value="<?php echo esc_attr($cfg['ga4_id']); ?>" class="regular-text" placeholder="G-XXXXXXXXXX">
-                            <p class="description">Dipakai langsung apabila tidak dipasang melalui GTM.</p>
+                            <input type="text" id="fds_ga4_id" name="fds_ga4_id" value="<?php echo esc_attr($cfg['ga4_option_id'] ?? $cfg['ga4_id']); ?>" class="regular-text" placeholder="G-XXXXXXXXXX">
+                            <?php if (!empty($cfg['ga4_from_const'])): ?>
+                                <p class="description" style="color: #0f766e; font-weight: 600;">Aktif dari konstanta/env <code>GA4_MEASUREMENT_ID</code>: <code><?php echo esc_html($cfg['ga4_id']); ?></code> (prioritas di atas input ini).</p>
+                            <?php else: ?>
+                                <p class="description">Isi di sini atau definisikan konstanta <code>GA4_MEASUREMENT_ID</code> di <code>wp-config.php</code> / <code>.env</code>. Otomatis hanya dirender di environment <strong>production</strong> dan mengecualikan user <strong>Administrator</strong> (<code>manage_options</code>) agar data Organic Search &amp; Bounce Rate tetap akurat. Jangan isi bersamaan dengan GTM bila tag GA4 sudah dipasang di dalam GTM.</p>
+                            <?php endif; ?>
                         </td>
                     </tr>
                     <tr>
