@@ -41,4 +41,14 @@ export default defineConfig({
       '@images': '/resources/images',
     },
   },
+  // Aset yang dirujuk dari CSS (font self-host) memakai URL relatif terhadap file CSS
+  // (./font-xxx.woff2), sehingga tetap benar di path tema WordPress mana pun (bukan /build/...).
+  experimental: {
+    renderBuiltUrl(filename, { hostType }) {
+      if (hostType === 'css') {
+        return { relative: true }
+      }
+      return undefined
+    },
+  },
 })

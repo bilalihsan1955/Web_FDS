@@ -1,9 +1,17 @@
 @props([
   'items' => [],
   'theme' => 'dark',
+  'auto'  => false,
 ])
 
-@if(!empty($items))
+@php
+  // auto = ambil jejak dari fds_get_seo_data() agar sama persis dengan schema BreadcrumbList
+  if (empty($items) && $auto && function_exists('\App\fds_get_seo_data')) {
+      $items = array_values(\App\fds_get_seo_data()['breadcrumbs'] ?? []);
+  }
+@endphp
+
+@if(!empty($items) && count($items) > 1)
   @php
     $is_dark   = ($theme === 'dark');
     $nav_cls   = $is_dark ? 'text-white/80' : 'text-[#515154]';

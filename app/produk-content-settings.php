@@ -686,6 +686,11 @@ function fds_get_drone_detail_ui_defaults(): array {
         'cta_primary_text'    => 'Hubungi Tim Sales',
         'cta_secondary_text'  => 'Baca studi kasus',
         'cta_secondary_url'   => '/blog/',
+        'related_heading'     => 'Model lain yang bisa Anda pertimbangkan',
+        'related_desc'        => 'Bandingkan alternatif di lini yang sama maupun kategori lain sebelum menentukan unit yang paling sesuai.',
+        'related_all_tpl'     => 'Lihat semua {kategori}',
+        'related_layanan_hd'  => 'Layanan terkait',
+        'related_posts_hd'    => 'Artikel terkait',
     ];
 }
 
@@ -708,6 +713,7 @@ function fds_get_drone_detail_ui(bool $fresh = false): array {
         'uc_eyebrow', 'uc_heading_tpl', 'gallery_heading_tpl',
         'guide_eyebrow', 'faq_heading_tpl', 'faq_subtitle',
         'cta_heading_tpl', 'cta_desc', 'cta_primary_text', 'cta_secondary_text',
+        'related_heading', 'related_desc', 'related_all_tpl', 'related_layanan_hd', 'related_posts_hd',
     ] as $k) {
         $merged[$k] = fds_produk_clean_text($merged[$k] ?? '');
     }
@@ -1250,6 +1256,11 @@ function fds_handle_produk_admin_post(string $active_tab, array $tabs): array {
             'cta_primary_text'    => $unslash_txt('cta_primary_text'),
             'cta_secondary_text'  => $unslash_txt('cta_secondary_text'),
             'cta_secondary_url'   => fds_produk_sanitize_url($_POST['cta_secondary_url'] ?? ''),
+            'related_heading'     => $unslash_txt('related_heading'),
+            'related_desc'        => $unslash_area('related_desc'),
+            'related_all_tpl'     => $unslash_txt('related_all_tpl'),
+            'related_layanan_hd'  => $unslash_txt('related_layanan_hd'),
+            'related_posts_hd'    => $unslash_txt('related_posts_hd'),
         ];
 
         update_option($meta['option'], $save_data, false);
@@ -1995,6 +2006,33 @@ function render_produk_content_admin_page(): void {
                         <div class="fds-pk-field" style="margin-bottom:0;">
                             <label>URL Tautan Sekunder</label>
                             <input type="text" name="cta_secondary_url" value="<?php echo esc_attr($data['cta_secondary_url']); ?>">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="fds-pk-card">
+                    <h3>3. Produk, Layanan &amp; Artikel Terkait (Tautan Internal Otomatis)</h3>
+                    <p class="description" style="margin:-6px 0 16px;">Daftar produk, layanan, dan artikel dipilih otomatis sesuai kategori drone. Di sini Anda hanya mengatur judul dan teks pengantarnya.</p>
+                    <div class="fds-pk-field">
+                        <label>Judul Seksi Produk Terkait</label>
+                        <input type="text" name="related_heading" value="<?php echo esc_attr($data['related_heading']); ?>">
+                    </div>
+                    <div class="fds-pk-field">
+                        <label>Teks Pengantar Produk Terkait</label>
+                        <textarea name="related_desc" rows="2"><?php echo esc_textarea($data['related_desc']); ?></textarea>
+                    </div>
+                    <div class="fds-pk-field">
+                        <label>Teks Tautan ke Halaman Kategori (gunakan <code>{kategori}</code>)</label>
+                        <input type="text" name="related_all_tpl" value="<?php echo esc_attr($data['related_all_tpl']); ?>">
+                    </div>
+                    <div class="fds-pk-grid2" style="margin-bottom:0;">
+                        <div class="fds-pk-field" style="margin-bottom:0;">
+                            <label>Judul Daftar Layanan Terkait</label>
+                            <input type="text" name="related_layanan_hd" value="<?php echo esc_attr($data['related_layanan_hd']); ?>">
+                        </div>
+                        <div class="fds-pk-field" style="margin-bottom:0;">
+                            <label>Judul Daftar Artikel Terkait</label>
+                            <input type="text" name="related_posts_hd" value="<?php echo esc_attr($data['related_posts_hd']); ?>">
                         </div>
                     </div>
                 </div>

@@ -1862,6 +1862,129 @@ function fds_normalize_drone_links_deep($data) {
 }
 
 /**
+ * Konten terkait untuk halaman detail drone (tautan internal otomatis, tanpa input manual):
+ * - drones : maks. 3 model lain, diutamakan dari kategori yang sama lalu dilengkapi kategori lain
+ * - layanan: maks. 3 halaman Layanan yang relevan dengan peran kategori (agri/mapping/cargo/payload)
+ * - posts  : maks. 3 artikel; dicari dari nama model, lalu kata kunci kategori, lalu artikel terbaru
+ */
+function fds_get_drone_related_content(int $post_id, array $drone = []): array {
+    $out = ['drones' => [], 'layanan' => [], 'posts' => [], 'cat_name' => '', 'cat_url' => ''];
+    if ($post_id <= 0 || !post_type_exists('drone')) {
+        return $out;
+    }
+
+    $terms = get_the_terms($post_id, 'kategori_drone');
+    $term  = (is_array($terms) && !empty($terms)) ? $terms[0] : null;
+    $role  = $term ? fds_get_drone_category_role($term) : '';
+    if ($role === '') {
+        $role = !empty($drone['is_payload']) ? 'payload' : 'agri';
+    }
+    $is_payload = ($role === 'payload');
+    if ($term) {
+        $out['cat_name'] = function_exists('fds_clean_string') ? fds_clean_string($term->name) : $term->name;
+        $link = get_term_link($term);
+        $out['cat_url'] = is_wp_error($link) ? '' : (string) $link;
+    }
+
+    // 1. Model lain: kategori sama dulu, lalu kategori lain (produk mitra/payload tidak dicampur dengan unit FDS)
+    $is_excluded = static function ($p): bool {
+        return stripos((string) $p->post_name, 'rebo') !== false || stripos((string) $p->post_name, 'agrea') !== false;
+    };
+    $base_args = [
+        'post_type'        => 'drone',
+        'post_status'      => 'publish',
+        'posts_per_page'   => 12,
+        'post__not_in'     => [$post_id],
+        'orderby'          => 'menu_order title',
+        'order'            => 'ASC',
+        'no_found_rows'    => true,
+    ];
+    $picked = [];
+    if ($term) {
+        $same = get_posts($base_args + ['tax_query' => [[
+            'taxonomy' => 'kategori_drone',
+            'field'    => 'term_id',
+            'terms'    => (int) $term->term_id,
+        ]]]);
+        foreach ($same as $p) {
+            if (!$is_excluded($p)) {
+                $picked[$p->ID] = $p;
+            }
+        }
+    }
+    if (count($picked) < 3) {
+        foreach (get_posts($base_args) as $p) {
+            if (count($picked) >= 3) {
+                break;
+            }
+            if (isset($picked[$p->ID]) || $is_excluded($p)) {
+                continue;
+            }
+            $p_terms = get_the_terms($p->ID, 'kategori_drone');
+            $p_role  = (is_array($p_terms) && !empty($p_terms)) ? fds_get_drone_category_role($p_terms[0]) : '';
+            if (($p_role === 'payload') !== $is_payload) {
+                continue;
+            }
+            $picked[$p->ID] = $p;
+        }
+    }
+    $out['drones'] = array_slice(array_values($picked), 0, 3);
+
+    // 2. Layanan terkait per peran kategori (hanya slug yang benar-benar terdaftar di registry Layanan)
+    $model_key = (string) ($drone['model_key'] ?? '');
+    $layanan_map = [
+        'agri'    => ['perkebunan-pertanian', 'jasa-multispectral-hyperspectral', 'pelatihan-sertifikasi'],
+        'mapping' => ['jasa-foto-udara-lidar', 'pertambangan', $model_key === 'multipurpose' ? 'energi-infrastruktur' : 'perencanaan'],
+        'cargo'   => ['bencana-lingkungan', 'energi-infrastruktur', 'pelatihan-sertifikasi'],
+        'payload' => ['jasa-foto-udara-lidar', 'jasa-multispectral-hyperspectral', 'pelatihan-sertifikasi'],
+    ];
+    $slugs   = (array) apply_filters('fds_drone_related_layanan_slugs', $layanan_map[$role] ?? [], $role, $post_id);
+    $sectors = function_exists(__NAMESPACE__ . '\\fds_get_layanan_sectors') ? fds_get_layanan_sectors() : [];
+    $cats    = function_exists(__NAMESPACE__ . '\\fds_get_layanan_categories') ? fds_get_layanan_categories() : [];
+    foreach ($slugs as $slug) {
+        $row = $cats[$slug] ?? ($sectors[$slug] ?? null);
+        if (!is_array($row)) {
+            continue;
+        }
+        $title = (string) ($row['short_title'] ?? ($row['card_title'] ?? ''));
+        if (isset($sectors[$slug]) && !isset($cats[$slug])) {
+            $title = 'Layanan Sektor ' . $title;
+        }
+        $out['layanan'][] = [
+            'title' => function_exists('fds_clean_string') ? fds_clean_string($title) : $title,
+            'url'   => (string) ($row['url'] ?? home_url('/layanan/' . $slug . '/')),
+        ];
+    }
+
+    // 3. Artikel terkait: nama model -> kata kunci kategori -> artikel terbaru
+    $role_kw = ['agri' => 'drone pertanian', 'mapping' => 'pemetaan', 'cargo' => 'kargo', 'payload' => 'lidar'];
+    $name    = trim(wp_strip_all_tags((string) ($drone['name'] ?? get_the_title($post_id))));
+    $found   = [];
+    foreach ([$name, $role_kw[$role] ?? '', ''] as $kw) {
+        if (count($found) >= 3) {
+            break;
+        }
+        $args = [
+            'post_type'           => 'post',
+            'post_status'         => 'publish',
+            'posts_per_page'      => 3 - count($found),
+            'post__not_in'        => array_keys($found),
+            'ignore_sticky_posts' => true,
+            'no_found_rows'       => true,
+        ];
+        if ($kw !== '') {
+            $args['s'] = $kw;
+        }
+        foreach (get_posts($args) as $p) {
+            $found[$p->ID] = $p;
+        }
+    }
+    $out['posts'] = array_values($found);
+
+    return $out;
+}
+
+/**
  * Catat slug lama setiap kali slug kategori (drone atau blog) diubah di WP Admin,
  * supaya URL lama otomatis di-redirect 301 ke URL baru dan konten Konten Katalog ikut terbawa.
  */

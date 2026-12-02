@@ -239,15 +239,31 @@ if (typeof window !== 'undefined') {
     });
   };
 
-  window.fdsTrackEvent = (eventName, params = {}) => {
-    if (!eventName) return;
+  // Mengembalikan Promise yang selesai saat GA4 mengonfirmasi event terkirim (opsi waitMs),
+  // supaya halaman tidak berpindah sebelum event lead tercatat. Batas waktu menjaga UX tetap cepat.
+  window.fdsTrackEvent = (eventName, params = {}, options = {}) => {
+    if (!eventName) return Promise.resolve();
     const payload = Object.assign({ page_path: window.location.pathname }, params || {});
+    const waitMs = Number(options.waitMs) || 0;
+
+    let resolveSent = () => {};
+    const sent = new Promise((resolve) => {
+      let done = false;
+      resolveSent = () => {
+        if (!done) {
+          done = true;
+          resolve();
+        }
+      };
+    });
 
     window.dataLayer = window.dataLayer || [];
     window.dataLayer.push(Object.assign({ event: eventName }, payload));
 
     if (typeof window.gtag === 'function') {
-      window.gtag('event', eventName, payload);
+      window.gtag('event', eventName, waitMs > 0
+        ? Object.assign({}, payload, { event_callback: resolveSent, event_timeout: waitMs })
+        : payload);
       const cfg = window.fdsTrackingConfig || {};
       if (eventName === 'generate_lead' && cfg.gads_id && cfg.gads_label) {
         window.gtag('event', 'conversion', {
@@ -267,6 +283,13 @@ if (typeof window !== 'undefined') {
         window.fbq('trackCustom', eventName, payload);
       }
     }
+
+    if (waitMs <= 0 || typeof window.gtag !== 'function') {
+      resolveSent();
+    } else {
+      window.setTimeout(resolveSent, waitMs + 100);
+    }
+    return sent;
   };
 
   document.addEventListener('click', (e) => {
@@ -384,11 +407,11 @@ if (typeof window !== 'undefined') {
 
       if (resp.ok && payload && payload.success) {
         const data = payload.data || {};
-        window.fdsTrackEvent('generate_lead', {
+        const leadTracked = window.fdsTrackEvent('generate_lead', {
           lead_ref: data.lead_ref || '',
           service_label: data.service_label || '',
           form_location: options.formLocation || form.getAttribute('data-form-location') || window.location.pathname,
-        });
+        }, { waitMs: 800 });
 
         try {
           window.sessionStorage.setItem('fds_last_lead', JSON.stringify({
@@ -403,6 +426,7 @@ if (typeof window !== 'undefined') {
         }
 
         if (data.redirect_url && options.redirect !== false) {
+          await leadTracked;
           window.location.href = data.redirect_url;
           return;
         }

@@ -96,8 +96,8 @@ Sejak pembaruan 2026-12-01, seluruh meta SEO dapat dikelola dari WP Admin. **Atu
 
 | Kebutuhan | Tempat mengubah | Catatan |
 |---|---|---|
-| SEO Title, Description, Focus Keyword (Beranda, Tentang Kami, Kontak, Blog, artikel, produk, layanan, kategori) | Kotak **Rank Math** di editor halaman/artikel/produk, atau di layar edit kategori | Kosongkan field untuk kembali ke teks bawaan tema. Title ideal 50–60 karakter, description 140–160 karakter |
-| Meta `/produk/`, `/bandingkan/`, dan kategori drone (bila Rank Math kosong) | **Produk Drone → Konten Katalog** | Tab kategori dibuat otomatis dari kategori yang ada |
+| SEO Title, Description, Focus Keyword (Beranda, Tentang Kami, Kontak, Blog, `/produk/`, `/bandingkan/`, layanan, artikel, produk drone, kategori blog) | Kotak **Rank Math** di editor **Halaman**, **Pos**, **Produk Drone**, atau layar edit **Pos → Kategori** | Kosongkan field untuk kembali ke teks bawaan tema. Title ideal 50–60 karakter, description 140–160 karakter. Banyak artikel sekaligus: **Pos → Semua Pos**, mode edit massal Rank Math |
+| Meta kategori drone (`/kategori-drone/*`), serta `/produk/` dan `/bandingkan/` bila Rank Math kosong | **Produk Drone → Konten Katalog** | Kotak Rank Math tidak aktif untuk Kategori Drone (Rank Math → Titles & Meta → Kategori Drone). Tab kategori dibuat otomatis dari kategori yang ada |
 | Meta halaman layanan (bila Rank Math kosong) | **Konten Layanan** (meta title, meta description) | |
 | Ganti nama/slug produk atau kategori drone | Langsung di WP Admin | Tautan tema mengikuti otomatis. URL lama kategori di-redirect 301 otomatis; URL lama produk ditangani WordPress (slug lama) |
 | Redirect URL lama lainnya | **Rank Math → Redirections** | Uji URL lama setelah disimpan |

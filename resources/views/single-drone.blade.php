@@ -104,6 +104,7 @@
 
       <div class="fds-container">
         <div class="fds-drone-hero-content fds-hero-entrance fds-hero-delay-1">
+          <div class="mb-4 sm:mb-5"><x-breadcrumbs :auto="true" theme="dark" /></div>
           <h1 class="fds-h1 fds-h1--soft fds-drone-hero-title">
             {{ $cleanDroneName }}
           </h1>
@@ -343,7 +344,94 @@
     </section>
     @endif
 
-    {{-- 5. CTA AKHIR (EKOSISTEM WAVE BAND) --}}
+    {{-- 6. TAUTAN INTERNAL OTOMATIS — MODEL LAIN, LAYANAN & ARTIKEL TERKAIT (judul diatur di Konten Katalog) --}}
+    @php
+      $rel = function_exists('\App\fds_get_drone_related_content')
+          ? \App\fds_get_drone_related_content($post_id, $drone)
+          : [];
+      $rel_drones  = $rel['drones'] ?? [];
+      $rel_layanan = $rel['layanan'] ?? [];
+      $rel_posts   = $rel['posts'] ?? [];
+      $rel_cat     = (string) ($rel['cat_name'] ?? '');
+      $rel_cat_url = (string) ($rel['cat_url'] ?? '') ?: $cat_url;
+      // Selang-seling latar: FAQ (abu) -> terkait (putih) -> CTA teal; tanpa FAQ: use-cases (putih) -> terkait (abu)
+      $rel_bg      = !empty($faqs) ? 'fds-bg-white' : 'fds-bg-light';
+      $rel_heading = $cln($dui['related_heading'] ?? '') ?: 'Model lain yang bisa Anda pertimbangkan';
+      $rel_desc    = $cln($dui['related_desc'] ?? '');
+      $rel_all_txt = $cln(str_replace('{kategori}', $rel_cat !== '' ? $rel_cat : 'produk', (string) ($dui['related_all_tpl'] ?? 'Lihat semua {kategori}')));
+      $rel_lay_hd  = $cln($dui['related_layanan_hd'] ?? '') ?: 'Layanan terkait';
+      $rel_post_hd = $cln($dui['related_posts_hd'] ?? '') ?: 'Artikel terkait';
+    @endphp
+    @if(!empty($rel_drones) || !empty($rel_layanan) || !empty($rel_posts))
+    <section id="terkait" class="fds-sec {{ $rel_bg }}">
+      <div class="fds-container">
+        @if(!empty($rel_drones))
+          <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-4 md:gap-8 mb-10" data-aos="fade-up">
+            <div class="max-w-[640px]">
+              <h2 class="fds-h2">{{ $rel_heading }}</h2>
+              @if($rel_desc !== '')
+                <p class="fds-lead" style="margin-top:14px;">{{ $rel_desc }}</p>
+              @endif
+            </div>
+            @if($rel_all_txt !== '' && $rel_cat_url !== '')
+              <a href="{!! esc_url($rel_cat_url) !!}" class="fds-text-link shrink-0">
+                <span>{{ $rel_all_txt }}</span>
+                {!! $arrow_svg !!}
+              </a>
+            @endif
+          </div>
+          <x-reveal-group :step="90" :modulo="3" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7 lg:gap-8">
+            @foreach($rel_drones as $rel_drone)
+              <x-drone-card :drone="$rel_drone" />
+            @endforeach
+          </x-reveal-group>
+        @endif
+
+        @if(!empty($rel_layanan) || !empty($rel_posts))
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-12 lg:gap-16 {{ !empty($rel_drones) ? 'mt-16 sm:mt-20' : '' }}">
+            @if(!empty($rel_layanan))
+              <div data-aos="fade-up">
+                @if(!empty($rel_drones))
+                  <h3 class="fds-h3" style="margin:0 0 16px;">{{ $rel_lay_hd }}</h3>
+                @else
+                  <h2 class="fds-h3" style="margin:0 0 16px;">{{ $rel_lay_hd }}</h2>
+                @endif
+                <div class="fds-hairline-list">
+                  @foreach($rel_layanan as $rel_lay)
+                    <article class="fds-hairline-row fds-hairline-row--split fds-hairline-row--interactive">
+                      <a href="{!! esc_url($rel_lay['url']) !!}" class="fds-stretched-link fds-body" style="color:var(--fds-ink-primary);font-weight:600;">{{ $cln($rel_lay['title']) }}</a>
+                      <span class="fds-icon-cue" aria-hidden="true">{!! $arrow_svg !!}</span>
+                    </article>
+                  @endforeach
+                </div>
+              </div>
+            @endif
+
+            @if(!empty($rel_posts))
+              <div data-aos="fade-up" data-aos-delay="90">
+                @if(!empty($rel_drones))
+                  <h3 class="fds-h3" style="margin:0 0 16px;">{{ $rel_post_hd }}</h3>
+                @else
+                  <h2 class="fds-h3" style="margin:0 0 16px;">{{ $rel_post_hd }}</h2>
+                @endif
+                <div class="fds-hairline-list">
+                  @foreach($rel_posts as $rel_post)
+                    <article class="fds-hairline-row fds-hairline-row--split fds-hairline-row--interactive">
+                      <a href="{!! esc_url(get_permalink($rel_post)) !!}" class="fds-stretched-link fds-body" style="color:var(--fds-ink-primary);font-weight:600;">{{ $cln(get_the_title($rel_post)) }}</a>
+                      <span class="fds-icon-cue" aria-hidden="true">{!! $arrow_svg !!}</span>
+                      <p class="fds-caption" style="margin:0;"><time datetime="{{ get_the_date('c', $rel_post) }}">{{ get_the_date('j F Y', $rel_post) }}</time></p>
+                    </article>
+                  @endforeach
+                </div>
+              </div>
+            @endif
+          </div>
+        @endif
+      </div>
+    </section>
+    @endif
+
+    {{-- 7. CTA AKHIR (EKOSISTEM WAVE BAND) --}}
     @php
       $ctaHeadingTpl = (string) ($dui['cta_heading_tpl'] ?? 'Siap mengoperasikan {drone_name}?');
       if ($isPayload && stripos($ctaHeadingTpl, 'mengoperasikan') !== false) {

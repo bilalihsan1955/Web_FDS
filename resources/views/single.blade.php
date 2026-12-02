@@ -92,9 +92,9 @@
           'title'         => 'Integrasikan Sensor & Pemantauan Multispektral',
           'desc'          => 'Konsultasikan kebutuhan analisis indeks kesehatan tanaman NDVI, inspeksi termal aset industri, serta pemilihan sensor mitra yang kompatibel dengan armada UAV Anda.',
           'primary_text'  => 'Konsultasi Tim Teknis',
-          'primary_url'   => home_url('/kontak/?layanan=multispectral-monitoring#hubungi-form'),
+          'primary_url'   => home_url('/kontak/?layanan=jasa-multispectral-hyperspectral#hubungi-form'),
           'secondary_text'=> 'Lihat Layanan Multispektral',
-          'secondary_url' => home_url('/layanan/multispectral-monitoring/'),
+          'secondary_url' => home_url('/layanan/jasa-multispectral-hyperspectral/'),
         ];
       } elseif (preg_match('/(kargo|logistik|pengiriman|delfro|cargo)/i', $topic_haystack)) {
         $ctx_cta = [
@@ -273,13 +273,17 @@
                 $rel_title = $fds_post_clean(get_the_title($rel_post->ID));
                 $rel_url   = get_permalink($rel_post->ID);
                 $rel_date  = get_the_date('j F Y', $rel_post->ID);
-                $rel_img   = get_the_post_thumbnail_url($rel_post->ID, 'medium_large');
+                $rel_src   = has_post_thumbnail($rel_post->ID) ? wp_get_attachment_image_src(get_post_thumbnail_id($rel_post->ID), 'medium_large') : false;
+                $rel_img   = $rel_src ? (string) $rel_src[0] : '';
+                $rel_img_w = $rel_src ? (int) $rel_src[1] : 0;
+                $rel_img_h = $rel_src ? (int) $rel_src[2] : 0;
               @endphp
               <article class="group relative flex flex-col">
                 <a href="{!! esc_url($rel_url) !!}" class="block rounded-2xl overflow-hidden aspect-[16/10] bg-[#f5f5f7] mb-4">
                   @if($rel_img)
                     <img src="{!! esc_url($rel_img) !!}"
                          alt="{{ $rel_title }}"
+                         @if($rel_img_w > 0 && $rel_img_h > 0) width="{{ $rel_img_w }}" height="{{ $rel_img_h }}" @endif
                          loading="lazy"
                          decoding="async"
                          class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />

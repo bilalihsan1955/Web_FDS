@@ -235,6 +235,9 @@ function fds_render_lead_tracking_settings_page(): void {
                         <th scope="row"><label for="fds_ga4_id">Google Analytics 4 Measurement ID</label></th>
                         <td>
                             <input type="text" id="fds_ga4_id" name="fds_ga4_id" value="<?php echo esc_attr($cfg['ga4_option_id'] ?? $cfg['ga4_id']); ?>" class="regular-text" placeholder="G-XXXXXXXXXX">
+                            <?php if (function_exists(__NAMESPACE__ . '\\fds_sitekit_handles') && fds_sitekit_handles('analytics-4')): ?>
+                                <p class="description" style="color: #0f766e; font-weight: 600;">GA4 saat ini dipasang oleh plugin Site Kit by Google, jadi ID di kolom ini diabaikan agar kunjungan tidak tercatat dua kali. Event lead tetap terkirim ke GA4 milik Site Kit.</p>
+                            <?php endif; ?>
                             <?php if (!empty($cfg['ga4_from_const'])): ?>
                                 <p class="description" style="color: #0f766e; font-weight: 600;">Aktif dari konstanta/env <code>GA4_MEASUREMENT_ID</code>: <code><?php echo esc_html($cfg['ga4_id']); ?></code> (prioritas di atas input ini).</p>
                             <?php else: ?>

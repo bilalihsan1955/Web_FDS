@@ -591,7 +591,7 @@
              data-cat-slug="{{ $dItem['cat_slug'] ?? sanitize_title($dItem['kategori']) }}"
              onclick="selectDroneForActiveSlot('{{ $slugKey }}')">
           <div class="w-20 h-20 bg-[#f5f5f7] rounded-xl flex items-center justify-center p-2 flex-shrink-0">
-            <img src="{!! esc_url($dItem['specs_img'] ?: $dItem['hero_img']) !!}" alt="{{ function_exists('fds_clean_string') ? fds_clean_string((string) $dItem['name']) : $dItem['name'] }}" class="max-w-full max-h-full object-contain">
+            <img src="{!! esc_url($dItem['specs_img'] ?: $dItem['hero_img']) !!}" alt="{{ function_exists('fds_clean_string') ? fds_clean_string((string) $dItem['name']) : $dItem['name'] }}" width="80" height="80" loading="lazy" decoding="async" class="max-w-full max-h-full object-contain">
           </div>
           <div class="flex-1 min-w-0">
             <div class="flex flex-wrap items-center gap-1.5 mb-1">
@@ -904,7 +904,8 @@
         <div class="w-full flex flex-col items-center text-center">
           <div class="w-full h-56 sm:h-76 flex items-center justify-center mb-6 relative">
             <img src="${escapeHtml(drone.specs_img || drone.hero_img || '')}" 
-                 alt="${escapeHtml(drone.name)}" 
+                 alt="${escapeHtml(drone.name)}"
+                 decoding="async"
                  class="max-w-full max-h-full object-contain select-none drop-shadow-[0_12px_24px_rgba(0,0,0,0.1)] transition-all duration-300">
           </div>
           

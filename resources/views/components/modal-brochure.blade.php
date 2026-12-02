@@ -201,7 +201,8 @@ document.addEventListener('DOMContentLoaded', function() {
       readyBox.classList.add('flex');
       updateDescToReady();
 
-      if (typeof window.fdsTrackEvent === 'function') {
+      // Hanya catat konversi bila server benar-benar menyimpan lead (bukan saat ditolak/gagal)
+      if (data && data.success && typeof window.fdsTrackEvent === 'function') {
         window.fdsTrackEvent('download_brochure', {
           drone_id: '{{ (int) $droneId }}',
           drone_name: {!! wp_json_encode($droneName) !!}
@@ -215,13 +216,7 @@ document.addEventListener('DOMContentLoaded', function() {
       readyBox.classList.remove('hidden');
       readyBox.classList.add('flex');
       updateDescToReady();
-
-      if (typeof window.fdsTrackEvent === 'function') {
-        window.fdsTrackEvent('download_brochure', {
-          drone_id: '{{ (int) $droneId }}',
-          drone_name: {!! wp_json_encode($droneName) !!}
-        });
-      }
+      // Gangguan jaringan: brosur tetap dibuka, tetapi tidak dihitung sebagai konversi karena lead tidak tersimpan
     })
     .finally(() => {
       if (submitBtn) {

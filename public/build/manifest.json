@@ -4,16 +4,22 @@
     "src": "editor.deps.json"
   },
   "resources/css/app.css": {
-    "file": "assets/app-cv7FCLGS.css",
+    "file": "assets/app-ck950rHd.css",
     "name": "app",
     "names": [
       "app.css"
     ],
     "src": "resources/css/app.css",
-    "isEntry": true
+    "isEntry": true,
+    "assets": [
+      "assets/archivo-latin-ext-7khWdh9v.woff2",
+      "assets/archivo-latin-DY7AcnAa.woff2",
+      "assets/plus-jakarta-sans-latin-ext-DmpS2jIq.woff2",
+      "assets/plus-jakarta-sans-latin-eXO_dkmS.woff2"
+    ]
   },
   "resources/css/editor.css": {
-    "file": "assets/editor-Cx3SQRGU.css",
+    "file": "assets/editor-jy8e4SpO.css",
     "name": "editor",
     "names": [
       "editor.css"
@@ -21,8 +27,24 @@
     "src": "resources/css/editor.css",
     "isEntry": true
   },
+  "resources/fonts/archivo-latin-ext.woff2": {
+    "file": "assets/archivo-latin-ext-7khWdh9v.woff2",
+    "src": "resources/fonts/archivo-latin-ext.woff2"
+  },
+  "resources/fonts/archivo-latin.woff2": {
+    "file": "assets/archivo-latin-DY7AcnAa.woff2",
+    "src": "resources/fonts/archivo-latin.woff2"
+  },
+  "resources/fonts/plus-jakarta-sans-latin-ext.woff2": {
+    "file": "assets/plus-jakarta-sans-latin-ext-DmpS2jIq.woff2",
+    "src": "resources/fonts/plus-jakarta-sans-latin-ext.woff2"
+  },
+  "resources/fonts/plus-jakarta-sans-latin.woff2": {
+    "file": "assets/plus-jakarta-sans-latin-eXO_dkmS.woff2",
+    "src": "resources/fonts/plus-jakarta-sans-latin.woff2"
+  },
   "resources/js/app.js": {
-    "file": "assets/app-CbSMV_xl.js",
+    "file": "assets/app-Pv7qupF8.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,

@@ -361,11 +361,19 @@ function fdsHandleKontakInquirySubmit(e) {
       var leadRef = (data.data && data.data.lead_ref) ? data.data.lead_ref : '';
       var respLabel = (data.data && data.data.service_label) ? data.data.service_label : srvLabel;
       try { sessionStorage.setItem('fds_last_lead_summary', JSON.stringify({ lead_ref: leadRef, service_label: respLabel, company: company.trim() })); } catch (err) {}
-      if (typeof window.fdsTrackEvent === 'function') window.fdsTrackEvent('generate_lead', { service_slug: srvSlug, service_label: respLabel, lead_ref: leadRef });
+      var leadTracked = (typeof window.fdsTrackEvent === 'function')
+        ? window.fdsTrackEvent('generate_lead', { service_slug: srvSlug, service_label: respLabel, lead_ref: leadRef }, { waitMs: 800 })
+        : null;
       if (typeof fdsShowSnackbar === 'function') fdsShowSnackbar(true, 'Pesan Berhasil Terkirim', (data.data && data.data.message) ? data.data.message : 'Pesan Anda telah berhasil disimpan di sistem kami.');
       form.reset();
       if (window.turnstile && typeof window.turnstile.reset === 'function') { try { window.turnstile.reset(); } catch (err) {} }
-      if (data.data && data.data.redirect_url) { setTimeout(function() { window.location.href = data.data.redirect_url; }, 450); }
+      if (data.data && data.data.redirect_url) {
+        // Tunggu event lead terkirim ke GA4 (maks. ~0,9 detik) sebelum pindah ke halaman terima kasih
+        Promise.all([
+          Promise.resolve(leadTracked),
+          new Promise(function(resolve) { setTimeout(resolve, 450); })
+        ]).then(function() { window.location.href = data.data.redirect_url; });
+      }
     } else {
       if (typeof fdsShowSnackbar === 'function') fdsShowSnackbar(false, 'Gagal Mengirim Pesan', (data.data && data.data.message) ? data.data.message : 'Terjadi kesalahan. Silakan periksa kembali formulir Anda.');
     }

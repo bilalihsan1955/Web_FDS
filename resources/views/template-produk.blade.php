@@ -205,6 +205,7 @@
   <div class="fds-cinema-scrim"></div>
   <div class="fds-container">
     <div class="fds-cinema-content fds-hero-entrance fds-hero-delay-1">
+      <div class="mb-4 sm:mb-5"><x-breadcrumbs :auto="true" theme="dark" /></div>
       <h1 class="fds-katalog-hero-title text-[42px] sm:text-[56px] lg:text-[66px] font-bold tracking-[-0.03em] text-white leading-[1.06]">
         {{ $pk['hero_title'] ?? 'Armada Drone UAV Indonesia untuk Agrikultur, Pemetaan & Kargo.' }}
       </h1>

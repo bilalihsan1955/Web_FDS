@@ -452,6 +452,7 @@
               $g_i = $g_val['_orig_idx'];
               $g_raw_title = $fds_about_scrub($g_val['title'] ?? 'Dokumentasi FDS');
               $g_img = $g_val['img'] ?? '';
+              $g_dims = function_exists('fds_img_dimensions') ? fds_img_dimensions((string) $g_img) : [];
             @endphp
             <div 
               class="fds-gallery-card w-full rounded-2xl overflow-hidden group relative cursor-pointer bg-slate-200 shadow-[0_2px_12px_rgba(0,0,0,0.06)] hover:shadow-[0_16px_36px_rgba(0,0,0,0.14)] transition-all duration-300 hover:-translate-y-1 block"
@@ -463,7 +464,8 @@
                 {{-- Foto Dokumentasi (Tinggi Alami / Rasio Beragam Khas Pinterest) --}}
                 <img 
                   src="{!! esc_url($g_img) !!}" 
-                  alt="{{ $g_raw_title }}" 
+                  alt="{{ $g_raw_title }}"
+                  @if(!empty($g_dims)) width="{{ $g_dims[0] }}" height="{{ $g_dims[1] }}" @endif
                   class="w-full h-auto object-cover transition-transform duration-700 ease-out group-hover:scale-105 block"
                   loading="lazy"
                   decoding="async"
@@ -535,8 +537,9 @@
       <div class="relative w-full flex items-center justify-center overflow-hidden rounded-2xl bg-black/40">
         <img 
           id="fds-lightbox-img"
-          src="" 
-          alt="" 
+          src=""
+          alt=""
+          decoding="async"
           class="max-h-[75vh] w-auto max-w-full object-contain rounded-2xl shadow-2xl transition-all duration-300"
         >
       </div>

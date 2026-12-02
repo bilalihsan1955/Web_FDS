@@ -60,6 +60,39 @@ if (!function_exists('fds_optimized_img_url')) {
     }
 }
 
+if (!function_exists('fds_img_dimensions')) {
+    /**
+     * Ukuran asli (lebar, tinggi) gambar Media Library dari URL-nya, untuk atribut width/height
+     * agar browser menyiapkan ruang sebelum gambar termuat (mencegah CLS).
+     * Mengembalikan [] untuk gambar luar/SVG/tanpa metadata.
+     */
+    function fds_img_dimensions($url): array {
+        if (empty($url) || !is_string($url) || strpos($url, '/wp-content/uploads/') === false) {
+            return [];
+        }
+
+        static $cache = [];
+        if (isset($cache[$url])) {
+            return $cache[$url];
+        }
+
+        $dims = [];
+        // URL ukuran turunan (-768x512.webp) sudah memuat dimensinya
+        if (preg_match('/-(\d+)x(\d+)\.(jpe?g|png|webp|avif|gif)$/i', $url, $m)) {
+            $dims = [(int) $m[1], (int) $m[2]];
+        } else {
+            $attachment_id = attachment_url_to_postid($url);
+            $meta = $attachment_id ? wp_get_attachment_metadata($attachment_id) : [];
+            if (!empty($meta['width']) && !empty($meta['height'])) {
+                $dims = [(int) $meta['width'], (int) $meta['height']];
+            }
+        }
+
+        $cache[$url] = $dims;
+        return $dims;
+    }
+}
+
 if (!function_exists('fds_posts_pagination')) {
     /**
      * Render modern numbered circular pagination for WordPress queries

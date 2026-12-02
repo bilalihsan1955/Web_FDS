@@ -67,6 +67,7 @@
   <div class="fds-cinema-scrim"></div>
   <div class="fds-container">
     <div class="fds-cinema-content fds-hero-entrance fds-hero-delay-1">
+      <div class="mb-4 sm:mb-5"><x-breadcrumbs :auto="true" theme="dark" /></div>
       <h1 class="fds-h1 fds-h1--soft" style="margin-bottom:20px;">
         {{ $cln($hub['h1'] ?? 'UAV Technology. Intelligent Data. Real Industrial Solutions.') }}
       </h1>

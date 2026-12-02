@@ -45,6 +45,20 @@
       "skillPath": "skills/frontend-design/SKILL.md",
       "computedHash": "83485963700bcf11d5bf78118facb301676b69d918fee2e45a95e7f1a2840f6c"
     },
+    "google-analytics-admin-api-basics": {
+      "source": "google/skills",
+      "commit": "68ec117a0c01581e96b1afe948d6548e283f1a91",
+      "sourceType": "github",
+      "skillPath": "skills/analytics/google-analytics-admin-api-basics/SKILL.md",
+      "computedHash": "e8c3e7c2edcdabbf20b2a7f522d7a59cb4cf7473cf418dc15eeb60be0395e7ca"
+    },
+    "google-analytics-data-api-basics": {
+      "source": "google/skills",
+      "commit": "68ec117a0c01581e96b1afe948d6548e283f1a91",
+      "sourceType": "github",
+      "skillPath": "skills/analytics/google-analytics-data-api-basics/SKILL.md",
+      "computedHash": "05d2f897b126b882bf42af1d9625a5fb2d011015dcb54516faf9c9d0cfaa18d2"
+    },
     "gpt-taste": {
       "source": "Leonxlnx/taste-skill",
       "sourceType": "github",

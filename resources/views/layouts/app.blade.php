@@ -3,19 +3,30 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="preload" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..110,500..800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" as="style" onload="this.onload=null;this.rel='stylesheet'">
-    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..110,500..800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"></noscript>
+    {{-- Font di-host sendiri (@font-face di resources/css/app.css). Subset latin di-preload agar teks langsung tampil dengan font akhir. --}}
+    @php
+      $fds_font_preloads = [];
+      foreach (['resources/fonts/archivo-latin.woff2', 'resources/fonts/plus-jakarta-sans-latin.woff2'] as $fds_font_src) {
+          try {
+              $fds_font_preloads[] = \Illuminate\Support\Facades\Vite::asset($fds_font_src);
+          } catch (\Throwable $e) {
+              // Aset belum ada di manifest build: lewati preload, @font-face di CSS tetap memuat font
+          }
+      }
+    @endphp
+    @foreach($fds_font_preloads as $fds_font_url)
+    <link rel="preload" href="{!! esc_url($fds_font_url) !!}" as="font" type="font/woff2" crossorigin>
+    @endforeach
 
     {{-- Prioritas utama: Muat stylesheet aplikasi seawal mungkin sebelum wp_head (dikunci dengan data-no-optimize agar tidak di-404-kan oleh LiteSpeed Combine) --}}
     {!! str_replace(['<link ', '<script '], ['<link data-no-optimize="1" data-no-minify="1" ', '<script data-no-optimize="1" data-no-minify="1" '], \Illuminate\Support\Facades\Vite::withEntryPoints(['resources/css/app.css', 'resources/js/app.js'])->toHtml()) !!}
 
     {{-- Universal LCP Image Preload across Homepage, Detail Drone, and Detail Blog --}}
+    {{-- URL preload WAJIB sama dengan src/srcset gambar hero di template, kalau tidak browser mengunduh dua gambar --}}
     @if(is_front_page())
       @php
         $hp_slides = function_exists('App\fds_get_hero_slides') ? \App\fds_get_hero_slides() : [];
-        $lcp_img = !empty($hp_slides[0]['url']) ? $hp_slides[0]['url'] : '';
+        $lcp_img = !empty($hp_slides[0]['url']) ? (function_exists('fds_optimized_img_url') ? fds_optimized_img_url($hp_slides[0]['url'], 'full') : $hp_slides[0]['url']) : '';
       @endphp
       @if(!empty($lcp_img))
       <link rel="preload" as="image" href="{!! esc_url($lcp_img) !!}" fetchpriority="high">
@@ -33,12 +44,40 @@
         $pk_lcp_url = !empty($pk_lcp['hero_image']) ? (string) $pk_lcp['hero_image'] : (get_template_directory_uri() . '/public/images/site/hero-1.webp');
       @endphp
       <link rel="preload" as="image" href="{!! esc_url($pk_lcp_url) !!}" fetchpriority="high">
-    @elseif(is_singular())
+    @elseif(is_singular('drone'))
       @php
-        $sing_thumb = get_the_post_thumbnail_url(get_the_ID(), 'large') ?: get_the_post_thumbnail_url(get_the_ID(), 'full');
+        $dr_lcp     = function_exists('App\fds_get_drone_detail_data') ? \App\fds_get_drone_detail_data((int) get_the_ID()) : [];
+        $dr_media   = is_array($dr_lcp['hero_media'] ?? null) ? $dr_lcp['hero_media'] : [];
+        $dr_lcp_url = (string) ($dr_media['url'] ?? ($dr_lcp['hero_url'] ?? ''));
+        $dr_lcp_set = (string) ($dr_media['srcset'] ?? ($dr_lcp['hero_srcset'] ?? ''));
       @endphp
-      @if(!empty($sing_thumb))
-      <link rel="preload" as="image" href="{!! esc_url($sing_thumb) !!}" fetchpriority="high">
+      @if($dr_lcp_url !== '')
+      <link rel="preload" as="image" href="{!! esc_url($dr_lcp_url) !!}" @if($dr_lcp_set !== '') imagesrcset="{{ $dr_lcp_set }}" imagesizes="100vw" @endif fetchpriority="high">
+      @endif
+    @elseif(function_exists('App\fds_get_current_layanan_context') && in_array((\App\fds_get_current_layanan_context()['kind'] ?? ''), ['sektor', 'kategori'], true))
+      @php
+        $lay_lcp_ctx  = \App\fds_get_current_layanan_context();
+        $lay_lcp_data = is_array($lay_lcp_ctx['data'] ?? null) ? $lay_lcp_ctx['data'] : [];
+        if (($lay_lcp_ctx['kind'] ?? '') === 'sektor') {
+            $lay_lcp_vis = function_exists('App\fds_get_sector_visuals') ? \App\fds_get_sector_visuals((string) ($lay_lcp_data['slug'] ?? ''), $lay_lcp_data) : [];
+            $lay_lcp_url = (string) ($lay_lcp_vis['hero_img'] ?? ($lay_lcp_data['image'] ?? ''));
+        } else {
+            $lay_lcp_vis = function_exists('App\fds_get_category_visuals') ? \App\fds_get_category_visuals((string) ($lay_lcp_data['slug'] ?? ''), $lay_lcp_data) : [];
+            $lay_lcp_url = (string) ($lay_lcp_vis['hero_img'] ?? '');
+        }
+      @endphp
+      @if($lay_lcp_url !== '')
+      <link rel="preload" as="image" href="{!! esc_url($lay_lcp_url) !!}" fetchpriority="high">
+      @endif
+    @elseif(is_singular('post') && has_post_thumbnail())
+      @php
+        $sing_thumb_id  = (int) get_post_thumbnail_id();
+        $sing_thumb     = (string) wp_get_attachment_image_url($sing_thumb_id, 'large');
+        $sing_thumb_set = (string) wp_get_attachment_image_srcset($sing_thumb_id, 'large');
+        $sing_thumb_szs = (string) wp_get_attachment_image_sizes($sing_thumb_id, 'large');
+      @endphp
+      @if($sing_thumb !== '')
+      <link rel="preload" as="image" href="{!! esc_url($sing_thumb) !!}" @if($sing_thumb_set !== '') imagesrcset="{{ $sing_thumb_set }}" imagesizes="{{ $sing_thumb_szs }}" @endif fetchpriority="high">
       @endif
     @endif
 
@@ -422,9 +461,13 @@
                       $nb_logo_alt = fds_scrub_legacy_text($nb_logo_alt, true, true, true);
                     }
                     $nb_logo_h = max(16, (int) ($nb_brand['logo_height'] ?? 28));
+                    // Lebar proporsional dari ukuran asli logo agar ruang logo sudah disiapkan sebelum gambar termuat
+                    $nb_logo_dims = function_exists('fds_img_dimensions') ? fds_img_dimensions((string) $nb_brand['logo_url']) : [];
+                    $nb_logo_w = !empty($nb_logo_dims) ? min(220, (int) round($nb_logo_h * $nb_logo_dims[0] / max(1, $nb_logo_dims[1]))) : 0;
                   @endphp
                   <img src="{!! esc_url($nb_brand['logo_url']) !!}"
                        alt="{{ $nb_logo_alt }}"
+                       @if($nb_logo_w > 0) width="{{ $nb_logo_w }}" @endif
                        height="{{ $nb_logo_h }}"
                        loading="eager"
                        decoding="sync"
@@ -1004,11 +1047,11 @@
                     @endphp
                     @if(!empty($logo['url']) && $logo['url'] !== '#')
                       <a href="{!! esc_url($logo['url']) !!}" target="_blank" rel="noopener" class="inline-flex items-center flex-shrink-0" title="{{ $logo_name }}">
-                        <img src="{!! esc_url($logo['img']) !!}" alt="{{ $logo_name }}" width="{{ $mw }}" height="{{ $footer_logo_height }}" class="w-auto object-contain mix-blend-multiply flex-shrink-0" style="{{ $style_attr }}">
+                        <img src="{!! esc_url($logo['img']) !!}" alt="{{ $logo_name }}" width="{{ $mw }}" height="{{ $footer_logo_height }}" loading="lazy" decoding="async" class="w-auto object-contain mix-blend-multiply flex-shrink-0" style="{{ $style_attr }}">
                       </a>
                     @else
                       <div class="inline-flex items-center flex-shrink-0" title="{{ $logo_name }}">
-                        <img src="{!! esc_url($logo['img']) !!}" alt="{{ $logo_name }}" width="{{ $mw }}" height="{{ $footer_logo_height }}" class="w-auto object-contain mix-blend-multiply flex-shrink-0" style="{{ $style_attr }}">
+                        <img src="{!! esc_url($logo['img']) !!}" alt="{{ $logo_name }}" width="{{ $mw }}" height="{{ $footer_logo_height }}" loading="lazy" decoding="async" class="w-auto object-contain mix-blend-multiply flex-shrink-0" style="{{ $style_attr }}">
                       </div>
                     @endif
                   @endif
@@ -1030,11 +1073,11 @@
                     @endphp
                     @if(!empty($logo['url']) && $logo['url'] !== '#')
                       <a href="{!! esc_url($logo['url']) !!}" target="_blank" rel="noopener" class="inline-flex items-center flex-shrink-0" title="{{ $logo_name }}">
-                        <img src="{!! esc_url($logo['img']) !!}" alt="{{ $logo_name }}" width="{{ $mw }}" height="{{ $footer_logo_height }}" class="w-auto object-contain mix-blend-multiply flex-shrink-0" style="{{ $style_attr }}">
+                        <img src="{!! esc_url($logo['img']) !!}" alt="{{ $logo_name }}" width="{{ $mw }}" height="{{ $footer_logo_height }}" loading="lazy" decoding="async" class="w-auto object-contain mix-blend-multiply flex-shrink-0" style="{{ $style_attr }}">
                       </a>
                     @else
                       <div class="inline-flex items-center flex-shrink-0" title="{{ $logo_name }}">
-                        <img src="{!! esc_url($logo['img']) !!}" alt="{{ $logo_name }}" width="{{ $mw }}" height="{{ $footer_logo_height }}" class="w-auto object-contain mix-blend-multiply flex-shrink-0" style="{{ $style_attr }}">
+                        <img src="{!! esc_url($logo['img']) !!}" alt="{{ $logo_name }}" width="{{ $mw }}" height="{{ $footer_logo_height }}" loading="lazy" decoding="async" class="w-auto object-contain mix-blend-multiply flex-shrink-0" style="{{ $style_attr }}">
                       </div>
                     @endif
                   @endif
@@ -1377,7 +1420,7 @@
         </div>
       </div>
       <div class="fds-lightbox-stage">
-        <img id="fds-lightbox-img" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="" width="1200" height="750">
+        <img id="fds-lightbox-img" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="" width="1200" height="750" decoding="async">
       </div>
     </dialog>
 

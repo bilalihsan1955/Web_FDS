@@ -345,6 +345,30 @@ function fds_get_ga4_measurement_id(): string {
 }
 
 /**
+ * Apakah plugin Site Kit by Google sudah memasang tag untuk modul tertentu
+ * ('analytics-4' untuk GA4, 'tagmanager' untuk GTM, 'ads' untuk Google Ads).
+ * Bila ya, tema tidak memuat tag yang sama agar kunjungan tidak tercatat dua kali.
+ */
+function fds_sitekit_handles(string $module): bool {
+    if (!defined('GOOGLESITEKIT_VERSION')) {
+        return false;
+    }
+
+    $active = get_option('googlesitekit_active_modules', []);
+    $handles = is_array($active) && in_array($module, $active, true);
+
+    if ($handles) {
+        $settings = get_option("googlesitekit_{$module}_settings", []);
+        // Site Kit bisa terhubung tetapi snippet-nya dimatikan ("Tempatkan kode Google Analytics" = off)
+        if (is_array($settings) && array_key_exists('useSnippet', $settings) && !$settings['useSnippet']) {
+            $handles = false;
+        }
+    }
+
+    return (bool) apply_filters('fds_sitekit_handles', $handles, $module);
+}
+
+/**
  * Pastikan environment adalah produksi nyata (bukan lokal, staging, atau domain uji).
  */
 function fds_is_production_tracking_env(): bool {
@@ -413,8 +437,14 @@ function fds_render_tracking_head_scripts(): void {
     $cfg        = function_exists(__NAMESPACE__ . '\\fds_get_tracking_config') ? fds_get_tracking_config() : [];
     $can_track  = fds_should_render_tracking_scripts();
 
-    $ga4_id     = $can_track ? fds_get_ga4_measurement_id() : '';
-    $gtm_raw    = $can_track ? strtoupper(trim((string) ($cfg['gtm_id'] ?? ''))) : '';
+    // Site Kit by Google = sumber utama tag dasar. Bila modulnya aktif, tema tidak memuat tag yang sama
+    // (event lead dari resources/js/app.js tetap terkirim lewat fungsi gtag milik Site Kit).
+    $sk_ga4     = fds_sitekit_handles('analytics-4');
+    $sk_gtm     = fds_sitekit_handles('tagmanager');
+    $sk_ads     = fds_sitekit_handles('ads');
+
+    $ga4_id     = ($can_track && !$sk_ga4) ? fds_get_ga4_measurement_id() : '';
+    $gtm_raw    = ($can_track && !$sk_gtm) ? strtoupper(trim((string) ($cfg['gtm_id'] ?? ''))) : '';
     $gtm_id     = ($gtm_raw !== '' && preg_match('/^GTM-[A-Z0-9]{4,16}$/', $gtm_raw)) ? $gtm_raw : '';
     $gads_raw   = $can_track ? strtoupper(trim((string) ($cfg['gads_id'] ?? ''))) : '';
     $gads_id    = ($gads_raw !== '' && preg_match('/^AW-[A-Z0-9]{6,16}$/', $gads_raw)) ? $gads_raw : '';
@@ -428,6 +458,7 @@ function fds_render_tracking_head_scripts(): void {
         'gads_label'    => $gads_label,
         'meta_pixel_id' => $meta_px,
         'tracking_on'   => $can_track,
+        'ga4_source'    => $sk_ga4 ? 'sitekit' : ($ga4_id !== '' ? 'theme' : ''),
     ];
 
     echo "\n    <script data-no-optimize=\"1\" data-no-minify=\"1\">window.dataLayer = window.dataLayer || []; window.fdsTrackingConfig = "
@@ -443,7 +474,10 @@ function fds_render_tracking_head_scripts(): void {
             . wp_json_encode($gtm_id) . ");</script>\n";
     }
 
-    if ($ga4_id !== '' || $gads_id !== '') {
+    // ID Ads tetap ada di payload untuk event konversi; tag Ads hanya dimuat tema bila Site Kit tidak memuatnya.
+    $load_gads = $gads_id !== '' && !$sk_ads;
+
+    if ($ga4_id !== '' || $load_gads) {
         $gtag_primary = $ga4_id !== '' ? $ga4_id : $gads_id;
         echo "    <!-- Google tag (gtag.js) -->\n";
         echo '    <script data-no-optimize="1" data-no-minify="1" async src="https://www.googletagmanager.com/gtag/js?id='
@@ -455,7 +489,7 @@ function fds_render_tracking_head_scripts(): void {
         if ($ga4_id !== '') {
             echo "      gtag('config', " . wp_json_encode($ga4_id) . ");\n";
         }
-        if ($gads_id !== '') {
+        if ($load_gads) {
             echo "      gtag('config', " . wp_json_encode($gads_id) . ");\n";
         }
         echo "    </script>\n";
@@ -473,7 +507,7 @@ add_action('wp_head', __NAMESPACE__ . '\\fds_render_tracking_head_scripts', 2);
  */
 function fds_render_tracking_body_noscript(): void {
     static $done = false;
-    if ($done || !fds_should_render_tracking_scripts()) {
+    if ($done || !fds_should_render_tracking_scripts() || fds_sitekit_handles('tagmanager')) {
         return;
     }
     $cfg     = function_exists(__NAMESPACE__ . '\\fds_get_tracking_config') ? fds_get_tracking_config() : [];

@@ -416,6 +416,63 @@ function fds_get_opening_hours_schema(): array {
 }
 
 /**
+ * Remah kategori utama sebuah drone (nama + URL arsip kategori) untuk breadcrumb tampilan & schema.
+ */
+function fds_get_drone_category_crumb(int $drone_id): array {
+    $terms = $drone_id > 0 ? get_the_terms($drone_id, 'kategori_drone') : false;
+    if (!is_array($terms) || empty($terms)) {
+        return [];
+    }
+    $link = get_term_link($terms[0]);
+    if (is_wp_error($link)) {
+        return [];
+    }
+    return ['name' => fds_decode_text((string) $terms[0]->name), 'url' => trailingslashit((string) $link)];
+}
+
+/**
+ * Node `about` (Thing) untuk ItemPage detail drone — sengaja BUKAN Product/Offer (AGENTS.md §5: tanpa harga/ulasan
+ * Product dianggap tidak valid oleh Google). Diperkaya dengan jenis objek UAV (Wikidata Q484000, hanya unit FDS),
+ * kode model, dan gambar produk asli (hero + cutout spesifikasi), tanpa klaim harga, rating, atau sertifikasi.
+ */
+function fds_build_drone_unit_node(array $d_detail, string $permalink, string $d_title, string $d_desc, string $feat_img): array {
+    $images = array_values(array_unique(array_filter([
+        (string) $feat_img,
+        (string) ($d_detail['specs_img'] ?? ''),
+    ])));
+
+    $node = [
+        '@type'            => 'Thing',
+        '@id'              => $permalink . '#unit',
+        'name'             => $d_title,
+        'description'      => $d_desc,
+        'image'            => count($images) === 1 ? $images[0] : $images,
+        'url'              => $permalink,
+        'mainEntityOfPage' => ['@id' => $permalink . '#webpage'],
+    ];
+    if (empty($d_detail['is_payload'])) {
+        $node['additionalType'] = 'https://www.wikidata.org/wiki/Q484000';
+    }
+    $model_key = trim((string) ($d_detail['model_key'] ?? ($d_detail['slug'] ?? '')));
+    if ($model_key !== '') {
+        $node['identifier'] = $model_key;
+    }
+    return $node;
+}
+
+/**
+ * Halaman kategori induk sebuah drone sebagai `isPartOf` tambahan pada ItemPage.
+ */
+function fds_build_drone_parent_nodes(int $d_id, string $home_url): array {
+    $parents = [['@id' => $home_url . '#website']];
+    $crumb   = fds_get_drone_category_crumb($d_id);
+    if (!empty($crumb)) {
+        $parents[] = ['@type' => 'CollectionPage', '@id' => $crumb['url'], 'url' => $crumb['url'], 'name' => $crumb['name']];
+    }
+    return $parents;
+}
+
+/**
  * Get comprehensive SEO metadata for the current query/page
  */
 function fds_get_seo_data() {
@@ -520,6 +577,10 @@ function fds_get_seo_data() {
             $og_type     = 'product';
 
             $breadcrumbs[] = ['name' => 'Produk Drone', 'url' => home_url('/produk/')];
+            $d_cat_crumb   = fds_get_drone_category_crumb((int) $drone_post->ID);
+            if (!empty($d_cat_crumb)) {
+                $breadcrumbs[] = $d_cat_crumb;
+            }
             $breadcrumbs[] = ['name' => $d_title, 'url' => $canonical];
         }
     }
@@ -1458,15 +1519,11 @@ function fds_render_schema_jsonld() {
                 'name'        => $seo['title'] ?: $d_title,
                 'description' => $desc_clean,
                 'inLanguage'  => 'id-ID',
-                'isPartOf'    => ['@id' => $home_url . '#website'],
-                'about'       => [
-                    '@type'       => 'Thing',
-                    '@id'         => $permalink . '#unit',
-                    'name'        => $d_title,
-                    'description' => $desc_clean,
-                    'image'       => $feat_img,
-                    'url'         => $permalink,
-                ],
+                'isPartOf'    => fds_build_drone_parent_nodes((int) $d_id, $home_url),
+                'publisher'   => ['@id' => $home_url . '#organization'],
+                'primaryImageOfPage' => ['@type' => 'ImageObject', 'url' => $feat_img],
+                'mainEntity'  => ['@id' => $permalink . '#unit'],
+                'about'       => fds_build_drone_unit_node($d_detail, $permalink, $d_title, $desc_clean, (string) $feat_img),
             ];
 
             $raw_body = trim((string) get_post_field('post_content', $d_id));
@@ -1971,11 +2028,20 @@ add_filter('rank_math/json_ld', function ($data, $jsonld) {
                 $nt = $n['@type'] ?? '';
                 $ts = is_array($nt) ? $nt : [$nt];
                 if (in_array('BreadcrumbList', $ts, true)) {
-                    $n['itemListElement'] = [
-                        ['@type' => 'ListItem', 'position' => 1, 'item' => ['@id' => $home_url, 'name' => 'Beranda']],
-                        ['@type' => 'ListItem', 'position' => 2, 'item' => ['@id' => home_url('/produk/'), 'name' => 'Produk Drone']],
-                        ['@type' => 'ListItem', 'position' => 3, 'item' => ['@id' => $permalink, 'name' => $d_title]],
+                    // Sama persis dengan breadcrumb yang tampil di halaman: Beranda / Produk Drone / {Kategori} / {Model}
+                    $d_crumbs = [
+                        ['@id' => $home_url, 'name' => 'Beranda'],
+                        ['@id' => home_url('/produk/'), 'name' => 'Produk Drone'],
                     ];
+                    $d_cat_crumb = fds_get_drone_category_crumb((int) $d_id);
+                    if (!empty($d_cat_crumb)) {
+                        $d_crumbs[] = ['@id' => $d_cat_crumb['url'], 'name' => $d_cat_crumb['name']];
+                    }
+                    $d_crumbs[] = ['@id' => $permalink, 'name' => $d_title];
+                    $n['itemListElement'] = [];
+                    foreach ($d_crumbs as $d_pos => $d_crumb) {
+                        $n['itemListElement'][] = ['@type' => 'ListItem', 'position' => $d_pos + 1, 'item' => $d_crumb];
+                    }
                 }
                 if (in_array('WebPage', $ts, true) || in_array('ItemPage', $ts, true)) {
                     $found_webpage    = true;
@@ -1985,14 +2051,11 @@ add_filter('rank_math/json_ld', function ($data, $jsonld) {
                     $n['name']        = $d_title . ' — ' . $kategori . ' | Full Drone Solutions';
                     $n['description'] = $d_desc;
                     $n['inLanguage']  = 'id-ID';
-                    $n['about']       = [
-                        '@type'       => 'Thing',
-                        '@id'         => $permalink . '#unit',
-                        'name'        => $d_title,
-                        'description' => $d_desc,
-                        'image'       => $feat_img,
-                        'url'         => $permalink,
-                    ];
+                    $n['isPartOf']    = fds_build_drone_parent_nodes((int) $d_id, $home_url);
+                    $n['publisher']   = $n['publisher'] ?? ['@id' => $home_url . '#organization'];
+                    $n['mainEntity']  = ['@id' => $permalink . '#unit'];
+                    $n['about']       = fds_build_drone_unit_node($d_detail, $permalink, $d_title, $d_desc, (string) $feat_img);
+                    $n['about']['mainEntityOfPage'] = ['@id' => $n['@id']];
                 }
             }
             unset($n);
@@ -2005,15 +2068,11 @@ add_filter('rank_math/json_ld', function ($data, $jsonld) {
                     'name'        => $d_title . ' — ' . $kategori . ' | Full Drone Solutions',
                     'description' => $d_desc,
                     'inLanguage'  => 'id-ID',
-                    'isPartOf'    => ['@id' => $home_url . '#website'],
-                    'about'       => [
-                        '@type'       => 'Thing',
-                        '@id'         => $permalink . '#unit',
-                        'name'        => $d_title,
-                        'description' => $d_desc,
-                        'image'       => $feat_img,
-                        'url'         => $permalink,
-                    ],
+                    'isPartOf'    => fds_build_drone_parent_nodes((int) $d_id, $home_url),
+                    'publisher'   => ['@id' => $home_url . '#organization'],
+                    'primaryImageOfPage' => ['@type' => 'ImageObject', 'url' => $feat_img],
+                    'mainEntity'  => ['@id' => $permalink . '#unit'],
+                    'about'       => fds_build_drone_unit_node($d_detail, $permalink, $d_title, $d_desc, (string) $feat_img),
                 ];
             }
 
@@ -2207,6 +2266,37 @@ add_filter('rank_math/json_ld', function ($data, $jsonld) {
 
         if ($has_rm_webpage && isset($data['fdsLayananHub'])) {
             unset($data['fdsLayananHub']);
+        }
+    }
+
+    // Halaman yang menampilkan breadcrumb di hero: BreadcrumbList schema = breadcrumb yang tampil (satu sumber: fds_get_seo_data),
+    // termasuk saat modul breadcrumb Rank Math nonaktif.
+    $shows_breadcrumb = is_singular('drone') || is_tax('kategori_drone') || is_page('produk') || $layanan_ctx !== null;
+    $bc_trail = $shows_breadcrumb ? array_values(fds_get_seo_data()['breadcrumbs'] ?? []) : [];
+    if (count($bc_trail) > 1) {
+        $bc_list = [];
+        foreach ($bc_trail as $bc_i => $bc_row) {
+            $bc_list[] = [
+                '@type'    => 'ListItem',
+                'position' => $bc_i + 1,
+                'item'     => ['@id' => trailingslashit((string) $bc_row['url']), 'name' => fds_decode_text((string) $bc_row['name'])],
+            ];
+        }
+        $bc_key = 'fdsBreadcrumbs';
+        foreach ($data as $bc_k => $bc_node) {
+            $bc_t = is_array($bc_node) ? ($bc_node['@type'] ?? '') : '';
+            if (in_array('BreadcrumbList', is_array($bc_t) ? $bc_t : [$bc_t], true)) {
+                $bc_key = $bc_k;
+                break;
+            }
+        }
+        $bc_last = $bc_trail[count($bc_trail) - 1];
+        $data[$bc_key] = array_merge(is_array($data[$bc_key] ?? null) ? $data[$bc_key] : [], [
+            '@type'           => 'BreadcrumbList',
+            'itemListElement' => $bc_list,
+        ]);
+        if (empty($data[$bc_key]['@id'])) {
+            $data[$bc_key]['@id'] = trailingslashit((string) $bc_last['url']) . '#breadcrumb';
         }
     }
 
