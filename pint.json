@@ -1,0 +1,4 @@
+{
+  "preset": "per",
+  "exclude": ["vendor", "node_modules", "public", "scratch", "resources/views"]
+}

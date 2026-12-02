@@ -43,16 +43,7 @@ function fds_decode_text($value): string {
     if (!is_string($value) || $value === '') {
         return '';
     }
-    if (function_exists('fds_clean_string')) {
-        $value = \fds_clean_string($value);
-    } else {
-        $prev = '';
-        $max  = 5;
-        while ($prev !== $value && $max-- > 0) {
-            $prev  = $value;
-            $value = html_entity_decode(wp_specialchars_decode($value, ENT_QUOTES), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-        }
-    }
+    $value = \fds_clean_string($value);
     return trim((string) preg_replace('/\s+/u', ' ', wp_strip_all_tags($value)));
 }
 
@@ -170,9 +161,7 @@ function fds_rm_replace_vars(string $text): string {
  */
 function fds_clean_rm_output(string $text): string {
     $text = fds_decode_text((string) preg_replace('/^(beranda|home)\s*[-|–—:]\s*/iu', '', $text));
-    if (function_exists('fds_scrub_legacy_text')) {
-        $text = (string) \fds_scrub_legacy_text($text);
-    }
+    $text = (string) \fds_scrub_legacy_text($text);
     return trim($text);
 }
 
@@ -473,9 +462,34 @@ function fds_build_drone_parent_nodes(int $d_id, string $home_url): array {
 }
 
 /**
- * Get comprehensive SEO metadata for the current query/page
+ * Data SEO halaman aktif, dihitung sekali per request.
+ *
+ * Dipanggil dari beberapa tempat (meta head, JSON-LD, filter breadcrumb Rank Math,
+ * komponen <x-breadcrumbs>), jadi hasilnya dimemo per konteks query + post aktif.
+ * Sebelum query utama selesai (hook `wp`) tidak dimemo agar tidak menyimpan konteks kosong.
  */
 function fds_get_seo_data() {
+    static $memo = [];
+
+    if (!did_action('wp')) {
+        return fds_build_seo_data();
+    }
+
+    global $wp;
+    $key = implode('|', [
+        get_queried_object_id(),
+        (int) get_the_ID(),
+        (string) ($wp->request ?? ''),
+        (int) get_query_var('paged'),
+    ]);
+
+    return $memo[$key] ??= fds_build_seo_data();
+}
+
+/**
+ * Bangun metadata SEO lengkap untuk query/halaman aktif (tanpa memo).
+ */
+function fds_build_seo_data() {
     global $post, $wp;
 
     $site_name   = get_bloginfo('name') ?: 'Full Drone Solutions';
@@ -521,13 +535,11 @@ function fds_get_seo_data() {
             $kategori    = fds_decode_text((string) ($detail['kategori'] ?? (get_post_meta($drone_post->ID, 'drone_kategori', true) ?: 'UAV Industri')));
             $payload     = fds_decode_text((string) ($detail['card_payload'] ?? get_post_meta($drone_post->ID, 'drone_spec_kapasitas', true)));
             $durasi      = fds_decode_text((string) ($detail['card_metric_value'] ?? get_post_meta($drone_post->ID, 'drone_spec_durasi', true)));
-            if (function_exists('fds_scrub_legacy_text')) {
-                $d_title  = \fds_scrub_legacy_text($d_title, $is_ferto, $has_sni);
-                $tagline  = \fds_scrub_legacy_text($tagline, $is_ferto, $has_sni);
-                $kategori = \fds_scrub_legacy_text($kategori, $is_ferto, $has_sni);
-                $payload  = \fds_scrub_legacy_text($payload, $is_ferto, $has_sni);
-                $durasi   = \fds_scrub_legacy_text($durasi, $is_ferto, $has_sni);
-            }
+            $d_title  = \fds_scrub_legacy_text($d_title, $is_ferto, $has_sni);
+            $tagline  = \fds_scrub_legacy_text($tagline, $is_ferto, $has_sni);
+            $kategori = \fds_scrub_legacy_text($kategori, $is_ferto, $has_sni);
+            $payload  = \fds_scrub_legacy_text($payload, $is_ferto, $has_sni);
+            $durasi   = \fds_scrub_legacy_text($durasi, $is_ferto, $has_sni);
             $feat_img    = !empty($detail['hero_url']) ? (string) $detail['hero_url'] : get_the_post_thumbnail_url($drone_post->ID, 'full');
 
             $cat_lower   = strtolower($kategori);
@@ -1362,17 +1374,8 @@ function fds_render_schema_jsonld() {
 
     // 5b. ItemList Product Catalog Schema on Homepage, /produk/, & /bandingkan/
     if (is_front_page() || is_page(['produk', 'bandingkan']) || (isset($_SERVER['REQUEST_URI']) && preg_match('#/(produk|bandingkan)/?#i', $_SERVER['REQUEST_URI']))) {
-        $catalog_drones = get_posts([
-            'post_type'      => 'drone',
-            'posts_per_page' => -1,
-            'post_status'    => 'publish',
-            'orderby'        => 'menu_order title',
-            'order'          => 'ASC',
-        ]);
+        $catalog_drones = \fds_get_published_drones();
         if (!empty($catalog_drones)) {
-            if (function_exists('fds_sort_drone_posts')) {
-                $catalog_drones = \fds_sort_drone_posts($catalog_drones);
-            }
             $item_elements = [];
             $item_pos = 1;
             foreach ($catalog_drones as $cd) {
@@ -1387,11 +1390,9 @@ function fds_render_schema_jsonld() {
                 $cd_url     = (string) ($cd_detail['permalink'] ?? get_permalink($cd->ID));
                 $cd_tagline = fds_decode_text((string) ($cd_detail['tagline'] ?? get_post_meta($cd->ID, 'drone_tagline', true)));
                 $cd_payload = fds_decode_text((string) ($cd_detail['card_payload'] ?? get_post_meta($cd->ID, 'drone_spec_kapasitas', true)));
-                if (function_exists('fds_scrub_legacy_text')) {
-                    $cd_title   = \fds_scrub_legacy_text($cd_title, $cd_ferto, $cd_sni);
-                    $cd_tagline = \fds_scrub_legacy_text($cd_tagline, $cd_ferto, $cd_sni);
-                    $cd_payload = \fds_scrub_legacy_text($cd_payload, $cd_ferto, $cd_sni);
-                }
+                $cd_title   = \fds_scrub_legacy_text($cd_title, $cd_ferto, $cd_sni);
+                $cd_tagline = \fds_scrub_legacy_text($cd_tagline, $cd_ferto, $cd_sni);
+                $cd_payload = \fds_scrub_legacy_text($cd_payload, $cd_ferto, $cd_sni);
                 $cd_fb_desc = !empty($cd_detail['is_payload'])
                     ? "Perangkat {$cd_title} dari pabrikan mitra resmi terintegrasi ekosistem UAV Full Drone Solutions."
                     : "Platform UAV {$cd_title} produksi PT Karya Solusi Angkasa (Full Drone Solutions).";
@@ -1506,10 +1507,8 @@ function fds_render_schema_jsonld() {
             $feat_img   = (!empty($d_detail['hero_url']) ? (string) $d_detail['hero_url'] : get_the_post_thumbnail_url($d_id, 'full')) ?: $share_image;
             $permalink  = trailingslashit((string) ($d_detail['permalink'] ?? get_permalink($d_id)));
             $desc_clean = $d_desc ?: $d_tagline;
-            if (function_exists('fds_scrub_legacy_text')) {
-                $d_title    = \fds_scrub_legacy_text($d_title, $d_ferto, $d_sni);
-                $desc_clean = \fds_scrub_legacy_text($desc_clean, $d_ferto, $d_sni);
-            }
+            $d_title    = \fds_scrub_legacy_text($d_title, $d_ferto, $d_sni);
+            $desc_clean = \fds_scrub_legacy_text($desc_clean, $d_ferto, $d_sni);
 
             $schemas[] = [
                 '@context'    => 'https://schema.org',
@@ -2012,11 +2011,9 @@ add_filter('rank_math/json_ld', function ($data, $jsonld) {
                 $d_desc = fds_decode_text((string) ($d_detail['tagline'] ?? ''));
             }
             $kategori   = fds_decode_text((string) ($d_detail['kategori'] ?? (get_post_meta($d_id, 'drone_kategori', true) ?: 'UAV Industri')));
-            if (function_exists('fds_scrub_legacy_text')) {
-                $d_title  = \fds_scrub_legacy_text($d_title, $d_ferto, $d_sni);
-                $d_desc   = \fds_scrub_legacy_text($d_desc, $d_ferto, $d_sni);
-                $kategori = \fds_scrub_legacy_text($kategori, $d_ferto, $d_sni);
-            }
+            $d_title  = \fds_scrub_legacy_text($d_title, $d_ferto, $d_sni);
+            $d_desc   = \fds_scrub_legacy_text($d_desc, $d_ferto, $d_sni);
+            $kategori = \fds_scrub_legacy_text($kategori, $d_ferto, $d_sni);
             $feat_img   = (!empty($d_detail['hero_url']) ? (string) $d_detail['hero_url'] : get_the_post_thumbnail_url($d_id, 'full')) ?: fds_get_default_share_image();
             $permalink  = trailingslashit((string) ($d_detail['permalink'] ?? get_permalink($d_id)));
 
@@ -2613,9 +2610,7 @@ add_filter('rank_math/frontend/description', function ($description) {
         if (!empty($custom_rm_desc)) {
             $clean_desc = trim((string) preg_replace('/^Deskripsi\s+Singkat\s*:\s*/i', '', (string) $custom_rm_desc));
             $clean_desc = str_ireplace('full frone solutions', 'Full Drone Solutions', $clean_desc);
-            if (function_exists('fds_scrub_legacy_text')) {
-                $clean_desc = \fds_scrub_legacy_text($clean_desc, $is_ferto, $has_sni);
-            }
+            $clean_desc = \fds_scrub_legacy_text($clean_desc, $is_ferto, $has_sni);
             return fds_clamp_meta_desc($clean_desc, 158);
         }
         $d_title    = fds_decode_text((string) ($d_detail['name'] ?? get_the_title($drone_id)));
@@ -2623,11 +2618,9 @@ add_filter('rank_math/frontend/description', function ($description) {
         $payload    = fds_decode_text((string) ($d_detail['card_payload'] ?? get_post_meta($drone_id, 'drone_spec_kapasitas', true)));
         $durasi     = fds_decode_text((string) ($d_detail['card_metric_value'] ?? get_post_meta($drone_id, 'drone_spec_durasi', true)));
         $kategori   = fds_decode_text((string) ($d_detail['kategori'] ?? (get_post_meta($drone_id, 'drone_kategori', true) ?: ($is_payload ? 'Sensor & Payload' : 'UAV Industri'))));
-        if (function_exists('fds_scrub_legacy_text')) {
-            $payload  = \fds_scrub_legacy_text($payload, $is_ferto, $has_sni);
-            $durasi   = \fds_scrub_legacy_text($durasi, $is_ferto, $has_sni);
-            $kategori = \fds_scrub_legacy_text($kategori, $is_ferto, $has_sni);
-        }
+        $payload  = \fds_scrub_legacy_text($payload, $is_ferto, $has_sni);
+        $durasi   = \fds_scrub_legacy_text($durasi, $is_ferto, $has_sni);
+        $kategori = \fds_scrub_legacy_text($kategori, $is_ferto, $has_sni);
         $cat_lower  = strtolower($kategori);
         $specs_bit  = implode(', ', array_filter([
             $payload !== '' ? ($is_payload ? $payload : "kapasitas {$payload}") : '',
@@ -3566,20 +3559,9 @@ function fds_build_llms_txt_content(bool $full = false): string {
             return '';
         }
         $str = (string) $v;
-        if (function_exists('fds_clean_string')) {
-            $str = \fds_clean_string($str);
-        } else {
-            $prev = '';
-            $max  = 5;
-            while ($prev !== $str && $max-- > 0) {
-                $prev = $str;
-                $str  = html_entity_decode(wp_specialchars_decode($str, ENT_QUOTES), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-            }
-        }
+        $str = \fds_clean_string($str);
         $str = wp_strip_all_tags($str);
-        if (function_exists('fds_scrub_legacy_text')) {
-            $str = \fds_scrub_legacy_text($str, $allow_tkdn, $allow_sni, $allow_iso);
-        }
+        $str = \fds_scrub_legacy_text($str, $allow_tkdn, $allow_sni, $allow_iso);
         return trim((string) preg_replace('/\s+/u', ' ', $str));
     };
 
@@ -3597,16 +3579,7 @@ function fds_build_llms_txt_content(bool $full = false): string {
         ?: 'Jl. Lukito Harjo No.10, Mulungan Kulon, Sendangadi, Kec. Mlati, Kabupaten Sleman, Daerah Istimewa Yogyakarta 55285';
 
     // Collect 9 active CPT 'drone' units cleanly from Single Source of Truth
-    $drones_raw = get_posts([
-        'post_type'      => 'drone',
-        'posts_per_page' => -1,
-        'post_status'    => 'publish',
-        'orderby'        => 'menu_order title',
-        'order'          => 'ASC',
-    ]);
-    if (function_exists('fds_sort_drone_posts') && is_array($drones_raw)) {
-        $drones_raw = \fds_sort_drone_posts($drones_raw);
-    }
+    $drones_raw = \fds_get_published_drones();
 
     $drone_records = [];
     foreach ($drones_raw as $d) {
@@ -4646,14 +4619,7 @@ add_action('template_redirect', function () {
         }
 
         // 2e. Active CPT Drone Models (sorted)
-        $drones = get_posts([
-            'post_type'      => 'drone',
-            'posts_per_page' => -1,
-            'post_status'    => 'publish',
-        ]);
-        if (function_exists('fds_sort_drone_posts') && is_array($drones)) {
-            $drones = \fds_sort_drone_posts($drones);
-        }
+        $drones = \fds_get_published_drones();
         foreach ($drones as $d) {
             $slug_check = strtolower((string) $d->post_name);
             if (

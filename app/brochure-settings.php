@@ -74,14 +74,12 @@ function render_brochure_settings_admin_page() {
     $placeholder  = get_option('fds_brochure_placeholder', 'Masukkan email Anda...');
     $submit_text  = get_option('fds_brochure_submit_text', 'Kirim Email');
     $button_text  = get_option('fds_brochure_button_text', 'Download Brosur (PDF)');
-    if (function_exists('fds_clean_string')) {
-        $title       = \fds_clean_string((string) $title);
-        $desc        = \fds_clean_string((string) $desc);
-        $desc_ready  = \fds_clean_string((string) $desc_ready);
-        $placeholder = \fds_clean_string((string) $placeholder);
-        $submit_text = \fds_clean_string((string) $submit_text);
-        $button_text = \fds_clean_string((string) $button_text);
-    }
+    $title       = \fds_clean_string((string) $title);
+    $desc        = \fds_clean_string((string) $desc);
+    $desc_ready  = \fds_clean_string((string) $desc_ready);
+    $placeholder = \fds_clean_string((string) $placeholder);
+    $submit_text = \fds_clean_string((string) $submit_text);
+    $button_text = \fds_clean_string((string) $button_text);
     $default_pdf  = get_option('fds_brochure_default_pdf', '');
     $admin_email  = get_option('fds_brochure_admin_email', get_option('admin_email'));
 

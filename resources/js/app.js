@@ -1,51 +1,14 @@
 import 'aos/dist/aos.css';
 import Lenis from 'lenis';
+import './modules/navigation.js';
+import './modules/edge-carousel.js';
+import './modules/drone-filter.js';
+import { processRevealGroups } from './modules/reveal-groups.js';
 
 // Initialize on client side with zero main-thread scroll blocking (0ms TBT)
 if (typeof window !== 'undefined') {
   const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let fdsLenisInstance = null;
-
-  // Helper: auto-orchestrate reveal groups with staggered animation delays
-  const processRevealGroups = () => {
-    document.querySelectorAll('[data-reveal-group]').forEach((group) => {
-      const type = group.getAttribute('data-reveal-type') || 'fade-up';
-      const step = parseInt(group.getAttribute('data-reveal-step') || '160', 10);
-      const base = parseInt(group.getAttribute('data-reveal-base') || '0', 10);
-      const modulo = parseInt(group.getAttribute('data-reveal-modulo') || '0', 10);
-      const selector = group.getAttribute('data-reveal-selector');
-      const isCarousel = group.getAttribute('data-reveal-carousel') === 'true';
-
-      let items;
-      if (selector) {
-        items = Array.from(group.querySelectorAll(selector));
-      } else {
-        items = Array.from(group.children).filter(
-          (el) => el.nodeType === 1 && !['SCRIPT', 'STYLE', 'TEMPLATE'].includes(el.tagName)
-        );
-      }
-
-      items.forEach((item, index) => {
-        if (isCarousel) {
-          item.setAttribute('data-reveal-carousel-child', 'true');
-        }
-        if (!item.hasAttribute('data-aos')) {
-          item.setAttribute('data-aos', type);
-        }
-        if (!item.hasAttribute('data-aos-delay')) {
-          let delay;
-          if (isCarousel) {
-            delay = Math.min(index, 3) * step + base;
-          } else {
-            delay = modulo > 0 ? (index % modulo) * step + base : index * step + base;
-          }
-          if (delay > 0) {
-            item.setAttribute('data-aos-delay', delay.toString());
-          }
-        }
-      });
-    });
-  };
 
   // Mark interactive card reveal transitions settled so subsequent hover lift is instant (0ms delay)
   const markCardSettled = (el) => {
@@ -189,7 +152,7 @@ if (typeof window !== 'undefined') {
     try {
       const raw = window.sessionStorage.getItem(FDS_ATTR_KEY);
       if (raw) stored = JSON.parse(raw) || {};
-    } catch (e) {}
+    } catch { /* sessionStorage tidak tersedia (mode privat) — abaikan */ }
 
     if (!stored.landing_page) stored.landing_page = window.location.href;
     if (!stored.referrer && document.referrer) stored.referrer = document.referrer;
@@ -204,7 +167,7 @@ if (typeof window !== 'undefined') {
 
     try {
       window.sessionStorage.setItem(FDS_ATTR_KEY, JSON.stringify(stored));
-    } catch (e) {}
+    } catch { /* sessionStorage penuh/terblokir — atribusi cukup di memori */ }
 
     return stored;
   };
@@ -401,7 +364,7 @@ if (typeof window !== 'undefined') {
       let payload = null;
       try {
         payload = await resp.json();
-      } catch (parseErr) {
+      } catch {
         payload = null;
       }
 
@@ -419,7 +382,7 @@ if (typeof window !== 'undefined') {
             service: data.service_label || '',
             at: new Date().toISOString(),
           }));
-        } catch (storageErr) {}
+        } catch { /* sessionStorage terblokir — halaman terima kasih tetap jalan tanpa ringkasan */ }
 
         if (typeof options.onSuccess === 'function') {
           options.onSuccess(data, form);
@@ -439,7 +402,7 @@ if (typeof window !== 'undefined') {
           : 'Terjadi kendala saat mengirim formulir. Silakan periksa kembali isian Anda dan coba lagi.';
         setStatus(errMsg, 'error');
       }
-    } catch (netErr) {
+    } catch {
       setStatus('Koneksi terputus sementara. Silakan periksa jaringan Anda atau hubungi kami melalui WhatsApp.', 'error');
     } finally {
       if (submitBtn) {
@@ -483,7 +446,7 @@ if (typeof window !== 'undefined') {
           }
         });
       }
-    } catch (err) {}
+    } catch { /* Lenis gagal dimuat — fallback ke scroll native */ }
   };
 
   const initUiControllers = () => {

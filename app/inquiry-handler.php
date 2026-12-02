@@ -365,7 +365,7 @@ add_action('manage_fds_inquiry_posts_custom_column', function ($column, $post_id
             echo '<strong style="color:#0f172a;">' . esc_html($service) . '</strong>';
             if ($location || $area) {
                 $loc_txt = implode(' · ', array_filter([$location, $area]));
-                $loc_clean = function_exists('fds_clean_string') ? \fds_clean_string($loc_txt) : html_entity_decode(wp_specialchars_decode($loc_txt, ENT_QUOTES), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                $loc_clean = \fds_clean_string($loc_txt);
                 echo '<div style="color:#475569;font-size:12px;margin-top:2px;">' . esc_html($loc_clean) . '</div>';
             }
             if ($aoi_name) {

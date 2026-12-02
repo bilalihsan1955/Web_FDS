@@ -2064,9 +2064,7 @@ function fds_get_layanan_sectors(bool $fresh = false): array {
         $merged[$slug] = $merged_sec;
     }
 
-    if (function_exists('fds_deep_decode')) {
-        $merged = \fds_deep_decode($merged);
-    }
+    $merged = \fds_deep_decode($merged);
 
     // Tautan produk/kategori drone tersimpan (termasuk override WP Admin) selalu mengikuti slug aktif.
     if (function_exists(__NAMESPACE__ . '\\fds_normalize_drone_links_deep')) {

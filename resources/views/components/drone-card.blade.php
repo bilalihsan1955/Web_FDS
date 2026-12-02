@@ -25,7 +25,7 @@
           return \App\fds_decode_text((string) $val);
       }
       $s = trim(wp_strip_all_tags((string) $val));
-      return function_exists('fds_clean_string') ? fds_clean_string($s) : $s;
+      return fds_clean_string($s);
   };
 
   $title          = $decode($detail['name'] ?? get_the_title($droneId));

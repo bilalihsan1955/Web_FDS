@@ -4,6 +4,58 @@
 
 ---
 
+## [v2.7.0] — 2026-12-02
+### Fase 2: Pemisahan UI vs Logika (View Composer), Layout & Beranda Dipecah ke Partial, JS Inline ke Modul — Tanpa Perubahan Tampilan, SEO, maupun Performa
+- **Logika data keluar dari view (Rule 18).** Blok `@php` di layout dan beranda pindah ke View Composer dan kelas domain:
+  - [`LayoutHead`](app/View/Composers/LayoutHead.php): preload font & LCP, favicon.
+  - [`Navigation`](app/View/Composers/Navigation.php): navbar, mega menu, menu aktif.
+  - [`Footer`](app/View/Composers/Footer.php).
+  - [`FrontPage`](app/View/Composers/FrontPage.php) dan [`HomeContact`](app/View/Composers/HomeContact.php).
+  - [`App\Drone\MegaMenu`](app/Drone/MegaMenu.php) dan [`App\Drone\HomepageLineup`](app/Drone/HomepageLineup.php).
+  - Composer memakai `override()` sehingga nilainya tetap menang atas variabel bernama sama dari template anak, sama seperti blok `@php` lama.
+  - Composer bawaan Sage `App` (berlaku untuk semua view, `'*'`, dan `siteName` tidak terpakai) dihapus.
+- **File view kecil & tertata:**
+  - `layouts/app.blade.php` 1.407 → 57 baris.
+  - `front-page.blade.php` 2.019 → 25 baris.
+  - Isinya dipecah ke `partials/head/assets`, `partials/header/{site-header,mega-menu,mobile-nav}`, `partials/footer/site-footer`, dan `sections/home/{hero,mitra,solusi,keunggulan,produk,layanan,newsroom,kontak,kontak-script}`. Semua di bawah 300 baris.
+- **Directive `@inline('view.name')` ([`App\View\InlinePartials`](app/View/InlinePartials.php)):**
+  - Partial disisipkan saat kompilasi Blade, bukan lewat `@include` runtime. Hasil kompilasinya sama dengan kode inline lama.
+  - Hasil pengukuran: `@include` menambah ±1,5 ms per partial per request (±20 ms di beranda, server lokal), sedangkan `@inline` 0 ms.
+  - View induk otomatis dikompilasi ulang bila partial-nya berubah; dependensinya dicatat di `inline-partials.json` di folder cache view.
+- **JS inline → modul `resources/js/modules/`:**
+  - `navigation.js`: navbar, mega menu, menu seluler; sebelumnya ±190 baris inline di setiap halaman.
+  - `edge-carousel.js`: menyatukan dua script carousel Solusi & Newsroom yang identik.
+  - `drone-filter.js` dan `reveal-groups.js` (diekstrak dari `app.js`).
+  - HTML setiap halaman 8–13 KB lebih kecil. JS bundle +1,4 KB gzip, tetapi di-cache browser lintas halaman.
+  - Script hero slider (`@json` judul slide) dan formulir kontak (data PHP + alur lead) sengaja tetap inline di partial masing-masing.
+- **Memo konteks Layanan:** `fds_get_current_layanan_context()` (dipanggil dari 12 tempat; tiap panggilan menjalankan ±9× `is_page('layanan/...')`) kini dimemo per halaman aktif di [`App\Layanan\Context`](app/Layanan/Context.php). `app/layanan-settings.php` menyusut 53 baris.
+- **Verifikasi (situs lokal fds.local):**
+  - **HTML:** 27 halaman (beranda, produk, 4 kategori, 4 detail drone, 4 layanan, blog, artikel, kontak, bandingkan, tentang, privacy, pencarian, 404, terima kasih, `llms.txt`, `robots.txt`) identik dengan versi lama. Pengecualian satu-satunya adalah script inline yang memang dipindah ke modul; meta, JSON-LD, dan breadcrumb ikut identik.
+  - **Fungsi di browser:** mega menu (klik, hover, Escape), menu seluler, carousel, filter produk, hero slider, menu aktif, tanpa error JS.
+  - **Performa (A/B bergantian, 25 sampel/halaman):** render server beranda 94,1 → 94,7 ms, drone 59,5 → 59,0 ms, layanan 32,1 → 31,6 ms. Query DB 183 → 182, memori sedikit turun. LCP & CLS di browser setara atau lebih baik (CLS 0).
+- **Quality gate:** PHPStan level 5 0 error, ESLint bersih, `composer audit` bersih, `check:size` OK (baseline turun dari 28 ke 26 file).
+
+---
+
+## [v2.6.3] — 2026-12-02
+### Fondasi Kualitas Kode: Lock Dependensi & Patch Keamanan, Lint/Analisis Statis, Pembersihan Guard Mati, Memo Data SEO & Drone
+- **Dependensi PHP terkunci & aman ([`composer.json`](composer.json), `composer.lock`):** `minimum-stability` kini `stable` dan `composer.lock` ikut di-commit, sehingga `composer install` di mesin mana pun menghasilkan versi yang sama. Lima paket vendor yang terkena advisori keamanan dinaikkan ke patch aman tanpa mengubah Acorn (5.1.1) maupun Illuminate (12.66): `symfony/http-foundation` 7.4.25, `symfony/http-kernel` 7.4.25, `symfony/mime` 7.4.24, `symfony/routing` 7.4.24, `league/flysystem` 3.36.0. `composer audit` kini bersih.
+- **Quality gate baru:** `composer analyse` (PHPStan level 5 + stub WordPress, baseline 20 temuan lama di [`phpstan-baseline.neon`](phpstan-baseline.neon)), `composer lint` (Pint preset PER, belum diterapkan massal), `npm run lint:js` (ESLint 10, [`eslint.config.js`](eslint.config.js)), dan `npm run check:size` ([`scripts/check-file-size.mjs`](scripts/check-file-size.mjs)). Batas baris: PHP 400, view Blade 300, komponen 150, JS 400, CSS 600; 28 file lama yang masih di atas batas dicatat di [`scripts/file-size-baseline.json`](scripts/file-size-baseline.json) dan tidak boleh bertambah panjang.
+- **Perbaikan dari PHPStan/ESLint:** 18 `update_option(..., 'no')` diganti `false` (format autoload terbaru WP), 2 nilai integer ke `esc_attr()` di-cast ke string, 6 blok `catch` di [`app.js`](resources/js/app.js) memakai `catch {}` dengan alasan tertulis.
+- **Pembersihan guard mati (45 file `app/` & `resources/views/`):** 120 pengecekan `function_exists()` untuk `fds_clean_string`, `fds_scrub_legacy_text`, `fds_deep_decode`, dan `fds_decode_text` beserta cabang cadangannya dihapus, karena `helpers.php` dan `seo.php` selalu dimuat lebih dulu. Ikut dibuang: 10 blok kode yang tidak pernah tercapai setelah `return`/`continue`, dan closure `$decode_deep` di detail drone. Perilaku tidak berubah; semua jalur yang sebelumnya aktif tetap sama.
+- **Memo per request:**
+  - `fds_get_seo_data()` kini menyimpan hasil per konteks halaman. Perhitungan lengkap dipindah ke `fds_build_seo_data()`, jadi meta, JSON-LD, breadcrumb Rank Math, dan `<x-breadcrumbs>` tidak lagi menghitung ulang.
+  - Helper baru `fds_get_published_drones()` di [`helpers.php`](app/helpers.php) menggantikan 7 query identik "semua drone publish + urutkan" di mega menu, beranda, `/bandingkan/`, `/kontak/`, schema katalog, `/llms.txt`, dan sitemap HTML. Memo-nya ikut reset saat drone disimpan.
+- **Pembersihan file & identitas tema:**
+  - `tailwind.config.js` (tidak dibaca Tailwind v4) dan `clear-cache.php` (skrip dev berpath Linux) dihapus. SVG referensi desain dipindah ke `docs/design-reference/`.
+  - Header [`style.css`](style.css) kini "Full Drone Solutions" v2.6.3 oleh PT Karya Solusi Angkasa; text domain `sage` → `fds`.
+  - [`.htaccess`](.htaccess) ikut memblokir `scripts/`, `docs/`, `pint.json`, dan `eslint.config.js`.
+- **Dokumen:**
+  - Laporan audit arsitektur & clean code: [`CODEBASE_AUDIT_2026-12-02.md`](CODEBASE_AUDIT_2026-12-02.md), termasuk standar pemisahan UI vs logika, struktur folder target, dan urutan pemecahan file besar.
+  - AGENTS.md mendapat Rule 18 (pemisahan UI/logika & batas ukuran file) serta SOP quality gate.
+
+---
+
 ## [v2.6.2] — 2026-12-02
 ### Akurasi Konversi Lead, Tautan Internal & Breadcrumb, Schema Drone, Preload LCP & Font Self-Host
 - **GA4 satu sumber via Site Kit ([`app/setup.php`](app/setup.php), [`app/inquiry-handler.php`](app/inquiry-handler.php)):** `fds_sitekit_handles()` mendeteksi modul Site Kit (`analytics-4`, `tagmanager`, `ads`) yang aktif dan snippet-nya menyala; bila ya, tema tidak memuat gtag.js/GTM/Ads yang sama sehingga kunjungan tidak tercatat dua kali. Event lead tetap dikirim lewat fungsi `gtag` milik Site Kit. Halaman admin Tracking menampilkan keterangan bila ID GA4 di tema diabaikan.

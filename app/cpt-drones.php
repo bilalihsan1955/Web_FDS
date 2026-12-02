@@ -1490,7 +1490,7 @@ function fds_save_post_drone_handler($post_id) {
     // Sinkronisasi kategori dari taksonomi checklist sidebar ke post meta 'drone_kategori'
     $terms = wp_get_post_terms($post_id, 'kategori_drone');
     if (!empty($terms) && !is_wp_error($terms)) {
-        $clean_term_name = function_exists('fds_clean_string') ? \fds_clean_string((string) $terms[0]->name) : (string) $terms[0]->name;
+        $clean_term_name = \fds_clean_string((string) $terms[0]->name);
         update_post_meta($post_id, 'drone_kategori', sanitize_text_field($clean_term_name));
     }
 
@@ -1881,7 +1881,7 @@ function fds_get_drone_related_content(int $post_id, array $drone = []): array {
     }
     $is_payload = ($role === 'payload');
     if ($term) {
-        $out['cat_name'] = function_exists('fds_clean_string') ? fds_clean_string($term->name) : $term->name;
+        $out['cat_name'] = fds_clean_string($term->name);
         $link = get_term_link($term);
         $out['cat_url'] = is_wp_error($link) ? '' : (string) $link;
     }
@@ -1951,7 +1951,7 @@ function fds_get_drone_related_content(int $post_id, array $drone = []): array {
             $title = 'Layanan Sektor ' . $title;
         }
         $out['layanan'][] = [
-            'title' => function_exists('fds_clean_string') ? fds_clean_string($title) : $title,
+            'title' => fds_clean_string($title),
             'url'   => (string) ($row['url'] ?? home_url('/layanan/' . $slug . '/')),
         ];
     }
@@ -2068,9 +2068,7 @@ add_action('admin_init', function () {
  */
 function fds_get_drone_model_guide_and_faqs($post_id): array {
     $decode = function ($val) {
-        return function_exists(__NAMESPACE__ . '\\fds_decode_text')
-            ? fds_decode_text((string) $val)
-            : trim(html_entity_decode(wp_specialchars_decode((string) $val, ENT_QUOTES), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        return fds_decode_text((string) $val);
     };
 
     $key         = fds_get_drone_model_key($post_id);
@@ -2488,9 +2486,7 @@ function fds_get_drone_model_guide_and_faqs($post_id): array {
  */
 function fds_generate_drone_seo_content($post_id) {
     $decode = function ($val) {
-        return function_exists(__NAMESPACE__ . '\\fds_decode_text')
-            ? fds_decode_text((string) $val)
-            : trim(html_entity_decode(wp_specialchars_decode((string) $val, ENT_QUOTES), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        return fds_decode_text((string) $val);
     };
 
     $title      = $decode(get_the_title($post_id));
@@ -2543,9 +2539,7 @@ function fds_sync_drone_rank_math_seo($post_id, bool $force_content = false, boo
     }
 
     $decode = function ($val) {
-        return function_exists(__NAMESPACE__ . '\\fds_decode_text')
-            ? fds_decode_text((string) $val)
-            : trim(html_entity_decode(wp_specialchars_decode((string) $val, ENT_QUOTES), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        return fds_decode_text((string) $val);
     };
 
     $key        = fds_get_drone_model_key($post_id);
@@ -3534,32 +3528,11 @@ if (!function_exists('\App\fds_get_drone_detail_data')) {
         }
 
         // Decode & Scrub All Text Outputs Consistently
-        $decode_deep = static function ($val) use (&$decode_deep) {
-            if (function_exists('fds_deep_decode')) {
-                return fds_deep_decode($val);
-            }
-            if (is_array($val)) {
-                return array_map($decode_deep, $val);
-            }
-            if (!is_string($val)) {
-                return $val;
-            }
-            $prev = '';
-            while ($prev !== $val) {
-                $prev = $val;
-                $val  = wp_specialchars_decode($val, ENT_QUOTES);
-                $val  = html_entity_decode($val, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-            }
-            return $val;
-        };
-
-        $drone = $decode_deep($drone);
+        $drone = fds_deep_decode($drone);
 
         $scrub_fn = static function ($txt, bool $allowIso = true) use ($isFerto, $hasSni): string {
             $s = (string) $txt;
-            return function_exists('fds_scrub_legacy_text')
-                ? fds_scrub_legacy_text($s, $isFerto, $hasSni, $allowIso)
-                : $s;
+            return fds_scrub_legacy_text($s, $isFerto, $hasSni, $allowIso);
         };
 
         $drone['name']     = $scrub_fn($drone['name'] ?? '');
@@ -3637,10 +3610,10 @@ if (!function_exists('\App\fds_get_drone_detail_data')) {
             }
         }
 
-        $card_m1_lbl = trim($scrub_fn($decode_deep((string) $get_meta('drone_card_m1_lbl'))));
-        $card_m1_val = trim($scrub_fn($decode_deep((string) $get_meta('drone_card_m1_val'))));
-        $card_m2_lbl = trim($scrub_fn($decode_deep((string) $get_meta('drone_card_m2_lbl'))));
-        $card_m2_val = trim($scrub_fn($decode_deep((string) $get_meta('drone_card_m2_val'))));
+        $card_m1_lbl = trim($scrub_fn(fds_deep_decode((string) $get_meta('drone_card_m1_lbl'))));
+        $card_m1_val = trim($scrub_fn(fds_deep_decode((string) $get_meta('drone_card_m1_val'))));
+        $card_m2_lbl = trim($scrub_fn(fds_deep_decode((string) $get_meta('drone_card_m2_lbl'))));
+        $card_m2_val = trim($scrub_fn(fds_deep_decode((string) $get_meta('drone_card_m2_val'))));
 
         if ($isPayload) {
             $spec_pairs = !empty($drone['specs']) && is_array($drone['specs']) ? array_values($drone['specs']) : [];
@@ -3661,7 +3634,7 @@ if (!function_exists('\App\fds_get_drone_detail_data')) {
                 $card_payload = (string) ($spec_map['payload'] ?? '');
             }
             if ($card_payload === '') {
-                $card_payload = $scrub_fn($decode_deep((string) ($get_meta('drone_spec_kapasitas') ?: $get_meta('drone_kapasitas'))));
+                $card_payload = $scrub_fn(fds_deep_decode((string) ($get_meta('drone_spec_kapasitas') ?: $get_meta('drone_kapasitas'))));
             }
             if ($card_payload === '' && $modelKey === 'deltav') {
                 $wingspan     = $spec_map['bentang sayap (wingspan)'] ?? '2.000 mm';
@@ -3683,7 +3656,7 @@ if (!function_exists('\App\fds_get_drone_detail_data')) {
 
             $card_durasi = (string) ($spec_map['durasi terbang'] ?? ($spec_map['waktu terbang'] ?? ''));
             if ($card_durasi === '') {
-                $card_durasi = $scrub_fn($decode_deep((string) $get_meta('drone_spec_durasi')));
+                $card_durasi = $scrub_fn(fds_deep_decode((string) $get_meta('drone_spec_durasi')));
             }
             if ($modelKey === 'delfro' && $card_durasi === '') {
                 $card_durasi = '10 – 15 menit';
@@ -3699,7 +3672,7 @@ if (!function_exists('\App\fds_get_drone_detail_data')) {
                 ?? ($spec_map['jangkauan misi (range)'] ?? ''))
             );
             if ($card_range === '') {
-                $card_range = $scrub_fn($decode_deep((string) ($get_meta('drone_spec_produktivitas') ?: $get_meta('drone_spec_jarak'))));
+                $card_range = $scrub_fn(fds_deep_decode((string) ($get_meta('drone_spec_produktivitas') ?: $get_meta('drone_spec_jarak'))));
             }
 
             if ($card_m2_lbl !== '' || $card_m2_val !== '') {
@@ -3770,7 +3743,7 @@ if (!function_exists('\App\fds_get_drone_detail_data')) {
 
         $raw_cert = (string) ($spec_map['sertifikasi & standar'] ?? ($spec_map['sertifikasi'] ?? ''));
         if ($raw_cert === '') {
-            $raw_cert = $scrub_fn($decode_deep((string) $get_meta('drone_spec_sertifikasi')), false);
+            $raw_cert = $scrub_fn(fds_deep_decode((string) $get_meta('drone_spec_sertifikasi')), false);
         } else {
             $raw_cert = $scrub_fn($raw_cert, false);
         }
@@ -3837,7 +3810,7 @@ if (!function_exists('\App\fds_get_drone_detail_data')) {
         $isFerto  = str_starts_with($modelKey, 'ferto-');
         $hasSni   = in_array($modelKey, ['ferto-15l', 'ferto-22l'], true);
         $isPayload = isset($drone['is_payload']) ? !empty($drone['is_payload']) : !empty(fds_get_drone_product_profile($post_id, $preview_id)['is_payload']);
-        $name     = function_exists('fds_clean_string') ? fds_clean_string((string) ($drone['name'] ?? get_the_title($post_id))) : (string) get_the_title($post_id);
+        $name     = fds_clean_string((string) ($drone['name'] ?? get_the_title($post_id)));
         $heroUrl  = (string) ($drone['hero_url'] ?? ($img_base . 'drones/' . $modelKey . '.webp'));
 
         $check_upload = static function (string $rel, string $fallback_url): string {

@@ -7,9 +7,7 @@
   @php
     $clean_gal = static function ($v): string {
         $s = (string) $v;
-        return function_exists('fds_clean_string')
-            ? fds_clean_string($s)
-            : html_entity_decode(wp_specialchars_decode($s, ENT_QUOTES), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        return fds_clean_string($s);
     };
     $is_three = ($variant === 'three');
 

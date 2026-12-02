@@ -1,0 +1,18 @@
+includes:
+    - vendor/szepeviktor/phpstan-wordpress/extension.neon
+    - phpstan-baseline.neon
+
+parameters:
+    level: 5
+    paths:
+        - app
+        - functions.php
+    # Konstanta/kelas plugin pihak ketiga yang dicek dengan defined()/class_exists() saat runtime.
+    dynamicConstantNames:
+        - GOOGLESITEKIT_VERSION
+        - DOING_AUTOSAVE
+        - WP_DEBUG
+        - GA4_FORCE_ENABLE
+        - GA4_ALLOW_ADMIN_TEST
+    treatPhpDocTypesAsCertain: false
+    reportUnmatchedIgnoredErrors: false

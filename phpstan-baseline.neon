@@ -1,0 +1,121 @@
+parameters:
+	ignoreErrors:
+		-
+			message: '#^PHPDoc type array of property App\\View\\Composers\\App\:\:\$views is not covariant with PHPDoc type array\<string\> of overridden property Roots\\Acorn\\View\\Composer\:\:\$views\.$#'
+			identifier: property.phpDocType
+			count: 1
+			path: app/View/Composers/App.php
+
+		-
+			message: '#^PHPDoc type array of property App\\View\\Composers\\Comments\:\:\$views is not covariant with PHPDoc type array\<string\> of overridden property Roots\\Acorn\\View\\Composer\:\:\$views\.$#'
+			identifier: property.phpDocType
+			count: 1
+			path: app/View/Composers/Comments.php
+
+		-
+			message: '#^PHPDoc type array of property App\\View\\Composers\\Post\:\:\$views is not covariant with PHPDoc type array\<string\> of overridden property Roots\\Acorn\\View\\Composer\:\:\$views\.$#'
+			identifier: property.phpDocType
+			count: 1
+			path: app/View/Composers/Post.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between mixed~\(0\|0\.0\|''''\|''0''\|array\{\}\|false\|null\) and '''' will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: app/auto-setup.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: app/cpt-drones.php
+
+		-
+			message: '#^Property WP_Term\:\:\$slug \(string\) on left side of \?\? is not nullable\.$#'
+			identifier: nullCoalesce.property
+			count: 2
+			path: app/cpt-drones.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: app/helpers.php
+
+		-
+			message: '#^Offset ''desc'' on array\{num\: mixed, slug\: mixed, image\: mixed, image_alt\: mixed, title\: mixed, desc\: mixed, tag\: mixed, link_text\: mixed, \.\.\.\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/homepage-content-settings.php
+
+		-
+			message: '#^Offset ''image'' on array\{num\: mixed, slug\: mixed, image\: mixed, image_alt\: mixed, title\: mixed, desc\: mixed, tag\: mixed, link_text\: mixed, \.\.\.\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/homepage-content-settings.php
+
+		-
+			message: '#^Offset ''image_alt'' on array\{num\: mixed, slug\: mixed, image\: mixed, image_alt\: mixed, title\: mixed, desc\: mixed, tag\: mixed, link_text\: mixed, \.\.\.\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/homepage-content-settings.php
+
+		-
+			message: '#^Offset ''link_text'' on array\{num\: mixed, slug\: mixed, image\: mixed, image_alt\: mixed, title\: mixed, desc\: mixed, tag\: mixed, link_text\: mixed, \.\.\.\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/homepage-content-settings.php
+
+		-
+			message: '#^Offset ''num'' on array\{num\: mixed, slug\: mixed, image\: mixed, image_alt\: mixed, title\: mixed, desc\: mixed, tag\: mixed, link_text\: mixed, \.\.\.\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/homepage-content-settings.php
+
+		-
+			message: '#^Offset ''slug'' on array\{num\: mixed, slug\: mixed, image\: mixed, image_alt\: mixed, title\: mixed, desc\: mixed, tag\: mixed, link_text\: mixed, \.\.\.\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/homepage-content-settings.php
+
+		-
+			message: '#^Offset ''tag'' on array\{num\: mixed, slug\: mixed, image\: mixed, image_alt\: mixed, title\: mixed, desc\: mixed, tag\: mixed, link_text\: mixed, \.\.\.\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/homepage-content-settings.php
+
+		-
+			message: '#^Offset ''title'' on array\{num\: mixed, slug\: mixed, image\: mixed, image_alt\: mixed, title\: mixed, desc\: mixed, tag\: mixed, link_text\: mixed, \.\.\.\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/homepage-content-settings.php
+
+		-
+			message: '#^Right side of && is always true\.$#'
+			identifier: booleanAnd.rightAlwaysTrue
+			count: 1
+			path: app/inquiry-handler.php
+
+		-
+			message: '#^Property WP_Term\:\:\$slug \(string\) on left side of \?\? is not nullable\.$#'
+			identifier: nullCoalesce.property
+			count: 1
+			path: app/produk-content-settings.php
+
+		-
+			message: '#^Call to function method_exists\(\) with ''\\\\RankMath\\\\Helper'' and ''replace_vars'' will always evaluate to false\.$#'
+			identifier: function.impossibleType
+			count: 1
+			path: app/seo.php
+
+		-
+			message: '#^Call to function method_exists\(\) with ''\\\\RankMath\\\\Sitemap…'' and ''invalidate_storage'' will always evaluate to false\.$#'
+			identifier: function.impossibleType
+			count: 1
+			path: app/seo.php
+
+		-
+			message: '#^Function public_path not found\.$#'
+			identifier: function.notFound
+			count: 1
+			path: app/setup.php

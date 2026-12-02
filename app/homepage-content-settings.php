@@ -134,9 +134,9 @@ function fds_get_layanan_items() {
         foreach ($saved as $item) {
             $t = trim((string) ($item['title'] ?? ''));
             if (!empty($t)) {
-                $decoded_title = function_exists('fds_clean_string') ? \fds_clean_string($t) : html_entity_decode(wp_specialchars_decode($t, ENT_QUOTES), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-                $decoded_desc  = function_exists('fds_clean_string') ? \fds_clean_string((string) ($item['desc'] ?? '')) : html_entity_decode(wp_specialchars_decode((string) ($item['desc'] ?? ''), ENT_QUOTES), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-                $decoded_group = !empty($item['group']) ? (function_exists('fds_clean_string') ? \fds_clean_string((string) $item['group']) : (string) $item['group']) : 'Pelatihan & Operasional';
+                $decoded_title = \fds_clean_string($t);
+                $decoded_desc  = \fds_clean_string((string) ($item['desc'] ?? ''));
+                $decoded_group = !empty($item['group']) ? (\fds_clean_string((string) $item['group'])) : 'Pelatihan & Operasional';
                 $raw_url       = trim((string) ($item['url'] ?? ''));
                 $resolved_url  = $items_customized
                     ? ($raw_url !== '' ? $raw_url : home_url('/layanan/'))
@@ -165,9 +165,7 @@ function fds_get_homepage_content(bool $fresh = false) {
     if (!$fresh) {
         $cached = get_transient('fds_homepage_content_cache_v3');
         if ($cached !== false && is_array($cached)) {
-            if (function_exists('fds_deep_decode')) {
-                $cached = \fds_deep_decode($cached);
-            }
+            $cached = \fds_deep_decode($cached);
             $static_hp = $cached;
             return $cached;
         }
@@ -327,16 +325,7 @@ function fds_get_homepage_content(bool $fresh = false) {
     // agar template Blade tidak pernah menerima entity ganda.
     $clean_data = array_map(function($v) {
         if (!is_string($v)) return $v;
-        if (function_exists('fds_clean_string')) {
-            return \fds_clean_string($v);
-        }
-        $prev = '';
-        while ($prev !== $v) {
-            $prev = $v;
-            $v = wp_specialchars_decode($v, ENT_QUOTES);
-            $v = html_entity_decode($v, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-        }
-        return $v;
+        return \fds_clean_string($v);
     }, $data);
 
     set_transient('fds_homepage_content_cache_v3', $clean_data, 12 * HOUR_IN_SECONDS);
@@ -399,9 +388,7 @@ function fds_get_newsroom_ui_content(bool $fresh = false): array {
     if (!$fresh) {
         $cached = get_transient('fds_newsroom_ui_cache_v1');
         if ($cached !== false && is_array($cached)) {
-            if (function_exists('fds_deep_decode')) {
-                $cached = \fds_deep_decode($cached);
-            }
+            $cached = \fds_deep_decode($cached);
             $memo = $cached;
             return $cached;
         }
@@ -418,12 +405,8 @@ function fds_get_newsroom_ui_content(bool $fresh = false): array {
         if (isset($saved[$k])) {
             $raw = trim((string) $saved[$k]);
             if ($raw !== '') {
-                $clean = function_exists('fds_clean_string')
-                    ? \fds_clean_string($raw)
-                    : html_entity_decode(wp_specialchars_decode($raw, ENT_QUOTES), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-                if (function_exists('fds_scrub_legacy_text')) {
-                    $clean = \fds_scrub_legacy_text($clean, true, true);
-                }
+                $clean = \fds_clean_string($raw);
+                $clean = \fds_scrub_legacy_text($clean, true, true);
                 if ($clean !== '') {
                     $out[$k] = $clean;
                 }
@@ -472,9 +455,9 @@ function render_homepage_content_admin_page() {
             update_option($f, sanitize_text_field(wp_unslash((string) ($_POST[$f] ?? ''))));
         }
 
-        update_option('fds_solusi_title_customized', 1, 'no');
-        update_option('fds_solusi_cta_customized', 1, 'no');
-        update_option('fds_homelayanan_cta_customized', 1, 'no');
+        update_option('fds_solusi_title_customized', 1, false);
+        update_option('fds_solusi_cta_customized', 1, false);
+        update_option('fds_homelayanan_cta_customized', 1, false);
 
         if (!empty($_POST['fds_keunggulan_card1_img'])) {
             update_option('fds_img_keunggulan', esc_url_raw(wp_unslash((string) $_POST['fds_keunggulan_card1_img'])));
@@ -500,13 +483,13 @@ function render_homepage_content_admin_page() {
                     ];
                 }
             }
-            update_option('fds_hero_slides', $saved_slides, 'no');
+            update_option('fds_hero_slides', $saved_slides, false);
         }
 
         // 3. Simpan Kartu Solusi Industri
         if (isset($_POST['fds_solusi_resync']) && wp_unslash((string) $_POST['fds_solusi_resync']) === '1') {
             delete_option('fds_solusi_cards');
-            update_option('fds_solusi_cards_customized', 0, 'no');
+            update_option('fds_solusi_cards_customized', 0, false);
         } elseif (isset($_POST['fds_card_title']) && is_array($_POST['fds_card_title'])) {
             $existing_cards   = get_option('fds_solusi_cards', []);
             $existing_by_slug = [];
@@ -562,9 +545,7 @@ function render_homepage_content_admin_page() {
             $was_customized = (bool) get_option('fds_solusi_cards_customized', false);
             $norm_cmp = function ($cards_arr) {
                 $clean = function ($s) {
-                    return function_exists('fds_clean_string')
-                        ? \fds_clean_string((string) $s)
-                        : html_entity_decode(wp_specialchars_decode((string) $s, ENT_QUOTES), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                    return \fds_clean_string((string) $s);
                 };
                 $out = [];
                 foreach ((array) $cards_arr as $item) {
@@ -587,10 +568,10 @@ function render_homepage_content_admin_page() {
             };
 
             if (!$was_customized && !empty($default_cards) && $norm_cmp($saved_cards) === $norm_cmp($default_cards)) {
-                update_option('fds_solusi_cards_customized', 0, 'no');
+                update_option('fds_solusi_cards_customized', 0, false);
             } else {
-                update_option('fds_solusi_cards', $saved_cards, 'no');
-                update_option('fds_solusi_cards_customized', 1, 'no');
+                update_option('fds_solusi_cards', $saved_cards, false);
+                update_option('fds_solusi_cards_customized', 1, false);
             }
         }
 
@@ -608,8 +589,8 @@ function render_homepage_content_admin_page() {
                     ];
                 }
             }
-            update_option('fds_layanan_items', $saved_layanan, 'no');
-            update_option('fds_layanan_items_customized', 1, 'no');
+            update_option('fds_layanan_items', $saved_layanan, false);
+            update_option('fds_layanan_items_customized', 1, false);
         }
 
         // 5. Simpan Label UI Blog, Pencarian & 404 (Tab 9)
@@ -623,7 +604,7 @@ function render_homepage_content_admin_page() {
                     : sanitize_text_field($raw_val);
                 $saved_nr[$k] = trim($clean_v) !== '' ? $clean_v : $def_v;
             }
-            update_option('fds_newsroom_ui_v1', $saved_nr, 'no');
+            update_option('fds_newsroom_ui_v1', $saved_nr, false);
         }
 
         delete_transient('fds_homepage_content_cache');

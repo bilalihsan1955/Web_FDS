@@ -35,8 +35,8 @@ function fds_get_hero_slides() {
                 $raw_alt   = !empty($s['alt']) ? sanitize_text_field((string) $s['alt']) : 'Full Drone Solutions Hero Slide';
                 $valid_slides[] = [
                     'url'   => esc_url($s['url']),
-                    'title' => function_exists('fds_clean_string') ? \fds_clean_string($raw_title) : $raw_title,
-                    'alt'   => function_exists('fds_clean_string') ? \fds_clean_string($raw_alt) : $raw_alt,
+                    'title' => \fds_clean_string($raw_title),
+                    'alt'   => \fds_clean_string($raw_alt),
                 ];
             }
         }
@@ -95,7 +95,7 @@ function render_hero_slider_admin_page() {
             }
         }
 
-        update_option('fds_hero_slides', $sanitized_slides, 'no');
+        update_option('fds_hero_slides', $sanitized_slides, false);
         if (function_exists(__NAMESPACE__ . '\\fds_purge_ai_and_seo_caches')) {
             fds_purge_ai_and_seo_caches(false);
         }
@@ -103,7 +103,7 @@ function render_hero_slider_admin_page() {
     }
 
     $current_slides = get_option('fds_hero_slides', []);
-    if (is_array($current_slides) && function_exists('fds_deep_decode')) {
+    if (is_array($current_slides)) {
         $current_slides = \fds_deep_decode($current_slides);
     }
     ?>

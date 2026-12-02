@@ -21,7 +21,7 @@ When operating in this codebase, you must:
 
 ## 🛑 2. MANDATORY CODING, BUSINESS & DESIGN DIRECTIVES (ANTI-SLOP)
 
-Every agent working on this repository **MUST** strictly obey these **17 rules**:
+Every agent working on this repository **MUST** strictly obey these **18 rules**:
 
 ### Rule 1: No ALL-CAPS Text (Strict Ban)
 - **NEVER** use the CSS utility class `uppercase` on headings, subheadings, buttons, micro-labels, or badges.
@@ -112,6 +112,15 @@ Every agent working on this repository **MUST** strictly obey these **17 rules**
 - **Unified Lead Route:** Service CTAs, category CTAs, and header/section buttons route commercial inquiries to `/kontak/#hubungi-form?layanan=...` ([`page-kontak.blade.php`](file:///c:/Users/BILALIHSAN/Local%20Sites/fds/app/public/fds-theme/resources/views/page-kontak.blade.php)), handled by [`app/inquiry-handler.php`](file:///c:/Users/BILALIHSAN/Local%20Sites/fds/app/public/fds-theme/app/inquiry-handler.php) with WP Nonce CSRF validation, honeypot field, optional Cloudflare Turnstile verification, GA4/GTM event telemetry (`generate_lead`, `click_whatsapp`, `click_quotation_cta`), and redirect to `/terima-kasih/` (`noindex`).
 - **Zero Public Dev Exposure:** `.htaccess`, [`app/security.php`](file:///c:/Users/BILALIHSAN/Local%20Sites/fds/app/public/fds-theme/app/security.php), and [`app/migrations-2026.php`](file:///c:/Users/BILALIHSAN/Local%20Sites/fds/app/public/fds-theme/app/migrations-2026.php) ensure `.agents/`, `scratch/`, `.env`, `.sql`, `.log`, `.md`, and `.blade.php` sources are never accessible via HTTP on the active theme mirror, and `compro.fulldronesolutions.co.id` enforces `noindex, nofollow`.
 
+### Rule 18: Clean Architecture — UI vs Logic Separation & File Size Limits
+- **Views only render:** Blade templates receive ready-made variables from View Composers (`app/View/Composers/*`, using `override()` so composer values win like the old in-view `@php`) or component props; domain/data logic lives in classes such as `App\Drone\MegaMenu`, `App\Drone\HomepageLineup`, `App\Layanan\Context`. **NEVER** add new `get_posts`, `WP_Query`, `get_option`, `get_post_meta`, or data transformation inside Blade; `@php` is allowed only for tiny aliases/formatting (≈10 lines max). Reuse shared resolvers (`fds_get_published_drones()`, `fds_get_drone_detail_data()`, `fds_get_seo_data()`) instead of re-querying.
+- **Logic never prints HTML:** functions in `app/` return data (arrays/objects). New WP Admin screens render their HTML through Blade views under `resources/views/admin/`, not `echo '<div…'` or `?>…<?php` blocks inside PHP.
+- **Split views with `@inline`, not runtime `@include`:** layout/page sections that render once per request are separate files under `resources/views/partials/*` and `resources/views/sections/*`, pulled in with `@inline('partials.x')` (`App\View\InlinePartials`: expanded at Blade compile time, zero per-request cost, parent recompiles automatically when a partial changes). Runtime `@include` costs ±1.5 ms per partial and is reserved for partials that need their own scope or render inside loops.
+- **No new inline JS/CSS in views:** page scripts live in `resources/js/` modules and styles in `resources/css/`; pass PHP data via `data-*` attributes or a single `wp_json_encode(...)` payload.
+- **One file, one responsibility; hard size limits** enforced by `npm run check:size` ([`scripts/check-file-size.mjs`](scripts/check-file-size.mjs)): PHP in `app/` ≤ 400 lines, Blade views ≤ 300, Blade components ≤ 150, JS ≤ 400, CSS ≤ 600, `functions.php` ≤ 150; functions ideally ≤ 50 lines. Legacy oversize files are listed in [`scripts/file-size-baseline.json`](scripts/file-size-baseline.json) and **must never grow** — when you touch one, extract code out of it and run `npm run check:size -- --update-baseline` so the ratchet moves down.
+- **Helpers are always loaded:** `app/helpers.php` and `app/seo.php` load before any hook or view runs, so **NEVER** wrap `fds_clean_string()`, `fds_scrub_legacy_text()`, `fds_deep_decode()`, or `fds_decode_text()` in `function_exists()` guards or duplicate their decode logic inline.
+- **Target structure & refactor order:** follow §7 of [`CODEBASE_AUDIT_2026-12-02.md`](CODEBASE_AUDIT_2026-12-02.md) (`app/{Drone,Layanan,Seo,Lead,Admin,Support,View}`, `resources/views/{partials,sections,admin}`), one module per release, verified with before/after HTML snapshots.
+
 ---
 
 ## 📂 3. ARCHITECTURAL MAP & KEY FILES
@@ -119,7 +128,13 @@ Every agent working on this repository **MUST** strictly obey these **17 rules**
 ```
 fds-theme/
 ├── .htaccess                       # Block HTTP access to .agents, scratch, .md, .env, .sql, .log, views
-├── functions.php                   # Roots Sage + Acorn bootstrap loading all 21 app/ modules
+├── functions.php                   # Roots Sage + Acorn bootstrap loading 22 app/ modules (+2 layanan data files required by layanan-settings.php)
+├── composer.json / composer.lock   # PHP deps (stable, locked); scripts: composer lint | format | analyse
+├── phpstan.neon / phpstan-baseline.neon # PHPStan level 5 + WordPress stubs (baseline = legacy findings only)
+├── pint.json / eslint.config.js    # Code style (Pint PER) & JS lint (ESLint 10)
+├── scripts/check-file-size.mjs     # File size ratchet (Rule 18) + file-size-baseline.json
+├── CODEBASE_AUDIT_2026-12-02.md    # Architecture & clean-code audit, target structure, refactor plan
+├── docs/design-reference/          # Figma/SVG design references (not shipped)
 ├── CHANGELOG.md                    # Chronological record of verified changes & releases
 ├── AGENTS.md                       # AI behavioral & architectural rules (v2.5)
 ├── GEMINI.md                       # Antigravity / Gemini quick reference directives
@@ -131,7 +146,11 @@ fds-theme/
 ├── app/
 │   ├── setup.php                   # Theme setup, asset enqueuing, nav menus
 │   ├── filters.php                 # Sage content filters & custom template hierarchy filters
-│   ├── helpers.php                 # fds_clean_string, fds_deep_decode, fds_scrub_legacy_text, pagination, image sizing
+│   ├── helpers.php                 # fds_clean_string, fds_deep_decode, fds_scrub_legacy_text, fds_get_published_drones, pagination, image sizing
+│   ├── Drone/                      # MegaMenu (navbar/mobile/footer product data), HomepageLineup (#produk rows & tabs)
+│   ├── Layanan/Context.php         # Memoized current Layanan context (hub/sektor/kategori)
+│   ├── View/Composers/             # LayoutHead, Navigation, Footer (layouts.app) · FrontPage, HomeContact (front-page) · Post, Comments
+│   ├── View/InlinePartials.php     # @inline('view') compile-time partials + auto-recompile manifest
 │   ├── security.php                # OWASP headers, staging noindex guard, LiteSpeed AJAX no-cache
 │   ├── admin-perf.php              # WP-Admin Heartbeat throttle, dashboard RSS cleanup, revision cap
 │   ├── theme-settings.php          # WP Admin "Logo & Navbar" (logo, brand, favicon, mega menu, footer certs, tab titles)
@@ -155,8 +174,10 @@ fds-theme/
 │   └── migrations-2026.php         # Idempotent 2026-11 security, entity scrubbing & SEO sync migration
 ├── resources/
 │   ├── views/
-│   │   ├── layouts/app.blade.php               # Master layout, Apple blur navbar, Mega Menu, Global Footer
-│   │   ├── front-page.blade.php                # Homepage: Hero, Marquee, 6 Sektor, Bento, .drone-row List, Enterprise, Newsroom
+│   │   ├── layouts/app.blade.php               # Master layout skeleton (head/header/footer via @inline partials)
+│   │   ├── partials/head|header|footer/        # assets (preloads, critical CSS, SEO), site-header, mega-menu, mobile-nav, site-footer
+│   │   ├── sections/home/                      # hero, mitra, solusi, keunggulan, produk, layanan, newsroom, kontak (+kontak-script)
+│   │   ├── front-page.blade.php                # Homepage: @inline sections/home/* (Hero, Mitra, 6 Sektor, Bento, .drone-row List, Layanan, Newsroom, Kontak)
 │   │   ├── template-produk.blade.php           # /produk/ Catalog Hub using uniform <x-drone-card> grids
 │   │   ├── taxonomy-kategori_drone.blade.php   # /kategori-drone/* archive using uniform <x-drone-card> grids
 │   │   ├── single-drone.blade.php              # Drone detail: Specs floating image, Use Cases, Gated Brochure, SSR Technical Guide & FAQ
@@ -173,7 +194,8 @@ fds-theme/
 │   │   ├── page.blade.php / 404.blade.php      # Standard page & 404 fallback with organic wave banner
 │   │   └── components/                         # drone-card, service-card, service-faq, service-sticky-bar, breadcrumbs, cta-band, etc.
 │   ├── css/app.css                 # Tailwind directives, accordion chevrons, stretched-link hover, wave performance isolation
-│   └── js/app.js                   # Alpine.js / native scroll reveals, GA4 lead & click_quotation_cta / click_whatsapp tracking
+│   └── js/app.js                   # Native scroll reveals, Lenis, GA4 lead & click_quotation_cta / click_whatsapp tracking
+│       modules/                    # navigation, edge-carousel (Solusi & Newsroom), drone-filter, reveal-groups
 └── public/
     ├── build/                      # Compiled Vite production assets (manifest, css, js)
     └── images/                     # Local optimized imagery (cutouts, drones, sectors, site)
@@ -199,7 +221,7 @@ if (Test-Path "..\wp-content\themes\fds-theme\public\build") {
 }
 
 # 4. Synchronize PHP, Views, Config, Docs, and Build artifacts to active WordPress theme directory
-Copy-Item -Path "functions.php",".htaccess","AGENTS.md","GEMINI.md","PRD.md","PROJECT_MEMORY.md","COMPRO_GUIDE.md","INIT.md","CHANGELOG.md" -Destination "..\wp-content\themes\fds-theme\" -Force
+Copy-Item -Path "functions.php","style.css",".htaccess","AGENTS.md","GEMINI.md","PRD.md","PROJECT_MEMORY.md","COMPRO_GUIDE.md","INIT.md","CHANGELOG.md" -Destination "..\wp-content\themes\fds-theme\" -Force
 Copy-Item -Path "app\*" -Destination "..\wp-content\themes\fds-theme\app\" -Recurse -Force
 Copy-Item -Path "resources\*" -Destination "..\wp-content\themes\fds-theme\resources\" -Recurse -Force
 Copy-Item -Path "public\build\*" -Destination "..\wp-content\themes\fds-theme\public\build\" -Recurse -Force
@@ -209,6 +231,17 @@ if (Test-Path "..\wp-content\cache\acorn\framework\views") {
     Remove-Item "..\wp-content\cache\acorn\framework\views\*" -Recurse -Force -ErrorAction SilentlyContinue
 }
 ```
+### Quality Gates (run before every commit/ZIP):
+```powershell
+composer analyse            # PHPStan level 5 — must report "No errors"
+composer lint               # Pint (PER) style check — passes only after the one-time `composer format` commit
+npm run lint:js             # ESLint 10 on resources/js
+npm run check:size          # Rule 18 file-size ratchet — must print "OK"
+composer audit              # no known vulnerable PHP packages
+```
+> [!NOTE]
+> `vendor/` in the repo contains dev tools (Pint, PHPStan). When building a production ZIP, install PHP deps with `composer install --no-dev --optimize-autoloader` in the packaging copy so dev packages are never shipped.
+
 > [!IMPORTANT]
 > Never copy `.agents/` or `scratch/` into `..\wp-content\themes\fds-theme\`. Both directories belong only in development workspace/repo and are blocked/cleaned from public theme directories by `.htaccess` and [`app/migrations-2026.php`](file:///c:/Users/BILALIHSAN/Local%20Sites/fds/app/public/fds-theme/app/migrations-2026.php).
 

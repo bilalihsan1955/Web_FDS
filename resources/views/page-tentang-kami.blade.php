@@ -9,10 +9,8 @@
   // Ambil data lengkap halaman Tentang Kami dari Admin WP (Satu Pintu via Konten Tentang Kami)
   $about = function_exists('\App\fds_get_about_content') ? \App\fds_get_about_content() : [];
   $fds_about_scrub = static function ($v, bool $allowTkdn = true, bool $allowSni = true): string {
-      $str = function_exists('fds_clean_string')
-          ? fds_clean_string((string) $v)
-          : html_entity_decode(wp_specialchars_decode((string) $v, ENT_QUOTES), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-      return function_exists('fds_scrub_legacy_text') ? fds_scrub_legacy_text($str, $allowTkdn, $allowSni) : $str;
+      $str = fds_clean_string((string) $v);
+      return fds_scrub_legacy_text($str, $allowTkdn, $allowSni);
   };
 @endphp
 

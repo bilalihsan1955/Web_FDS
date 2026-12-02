@@ -9,7 +9,7 @@
 @php
   $clean_map = static function ($v): string {
       $str = (string) $v;
-      return function_exists('fds_clean_string') ? fds_clean_string($str) : html_entity_decode(wp_specialchars_decode($str, ENT_QUOTES), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+      return fds_clean_string($str);
   };
   $title   = $clean_map($title);
   $address = $clean_map($address);

@@ -6,17 +6,7 @@
   $img_base = get_template_directory_uri() . '/public/images/';
 
   $decode_fn = function ($val) {
-    $v = function_exists('fds_clean_string')
-      ? fds_clean_string((string) $val)
-      : trim((string) $val);
-    if (!function_exists('fds_clean_string')) {
-      $prev = '';
-      $max = 5;
-      while ($prev !== $v && $max-- > 0) {
-        $prev = $v;
-        $v = html_entity_decode(wp_specialchars_decode($v, ENT_QUOTES), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-      }
-    }
+    $v = fds_clean_string((string) $val);
     return trim($v);
   };
 
@@ -32,10 +22,8 @@
   $cat_rules = ($term && !empty($term->term_id) && function_exists('\App\fds_get_kategori_product_rules'))
     ? \App\fds_get_kategori_product_rules((int) $term->term_id)
     : ['kind' => 'uav', 'is_payload' => false, 'hide_bandingkan' => false, 'hide_home' => false];
-  if (function_exists('fds_scrub_legacy_text')) {
-    $is_ferto_cat = ($term_slug === 'agrikultur');
-    $term_name = fds_scrub_legacy_text($term_name, $is_ferto_cat, $is_ferto_cat);
-  }
+  $is_ferto_cat = ($term_slug === 'agrikultur');
+  $term_name = fds_scrub_legacy_text($term_name, $is_ferto_cat, $is_ferto_cat);
 
   $active_copy = function_exists('\App\fds_get_kategori_drone_catalog_content')
     ? \App\fds_get_kategori_drone_catalog_content($term_slug, $term)

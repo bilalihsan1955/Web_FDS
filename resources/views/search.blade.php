@@ -6,16 +6,7 @@
   global $wp_query;
   $fds_search_clean = static function ($val) {
     $s = (string) $val;
-    if (function_exists('fds_clean_string')) {
-      return fds_clean_string($s);
-    }
-    $prev = '';
-    while ($prev !== $s) {
-      $prev = $s;
-      $s = wp_specialchars_decode($s, ENT_QUOTES);
-      $s = html_entity_decode($s, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-    }
-    return $s;
+    return fds_clean_string($s);
   };
   $found_count = isset($wp_query->found_posts) ? (int) $wp_query->found_posts : 0;
   $nr = function_exists('App\fds_get_newsroom_ui_content') ? \App\fds_get_newsroom_ui_content() : [];

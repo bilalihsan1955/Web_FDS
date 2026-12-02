@@ -118,7 +118,7 @@ add_filter('get_search_query', function ($query) {
 add_filter('preprocess_comment', function ($commentdata) {
     // 1. Anti-Bot Honeypot Trap
     if (!empty($_POST['fds_comment_hp'])) {
-        wp_die(__('Aktivitas otomatis mencurigakan terdeteksi.', 'sage'), 'Akses Ditolak', ['response' => 403]);
+        wp_die(__('Aktivitas otomatis mencurigakan terdeteksi.', 'fds'), 'Akses Ditolak', ['response' => 403]);
     }
 
     // 2. IP Rate Limiting (Anti-Flood / Anti-DoS via trusted socket/CF IP helper)
@@ -131,7 +131,7 @@ add_filter('preprocess_comment', function ($commentdata) {
         $attempts = (int) get_transient($rate_key);
         if ($attempts >= 5) {
             wp_die(
-                __('Terlalu banyak komentar terkirim dalam waktu singkat. Silakan tunggu 5 menit lagi.', 'sage'),
+                __('Terlalu banyak komentar terkirim dalam waktu singkat. Silakan tunggu 5 menit lagi.', 'fds'),
                 'Batas Pengiriman Tercapai',
                 ['response' => 429]
             );
@@ -151,7 +151,7 @@ add_filter('preprocess_comment', function ($commentdata) {
     if (!is_user_logged_in() && !empty($commentdata['comment_author_email'])) {
         $clean_email = sanitize_email($commentdata['comment_author_email']);
         if (!is_email($clean_email)) {
-            wp_die(__('Format alamat email tidak valid.', 'sage'), 'Email Tidak Valid', ['response' => 400]);
+            wp_die(__('Format alamat email tidak valid.', 'fds'), 'Email Tidak Valid', ['response' => 400]);
         }
         $commentdata['comment_author_email'] = $clean_email;
     }
@@ -162,11 +162,11 @@ add_filter('preprocess_comment', function ($commentdata) {
         $clean_content = trim($clean_content);
 
         if (mb_strlen($clean_content) > 2000) {
-            wp_die(__('Komentar terlalu panjang. Maksimal 2.000 karakter.', 'sage'), 'Karakter Melebihi Batas', ['response' => 400]);
+            wp_die(__('Komentar terlalu panjang. Maksimal 2.000 karakter.', 'fds'), 'Karakter Melebihi Batas', ['response' => 400]);
         }
 
         if (empty($clean_content)) {
-            wp_die(__('Silakan tulis komentar Anda.', 'sage'), 'Komentar Kosong', ['response' => 400]);
+            wp_die(__('Silakan tulis komentar Anda.', 'fds'), 'Komentar Kosong', ['response' => 400]);
         }
 
         $commentdata['comment_content'] = $clean_content;

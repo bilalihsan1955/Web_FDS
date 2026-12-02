@@ -16,12 +16,8 @@
 @php
   $scrub_inq = static function ($v): string {
       $str = (string) $v;
-      if (function_exists('fds_clean_string')) {
-          $str = fds_clean_string($str);
-      } else {
-          $str = html_entity_decode(wp_specialchars_decode($str, ENT_QUOTES), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-      }
-      return function_exists('fds_scrub_legacy_text') ? fds_scrub_legacy_text($str) : $str;
+      $str = fds_clean_string($str);
+      return fds_scrub_legacy_text($str);
   };
   $panelLabel = $scrub_inq($panelLabel);
   $company    = $scrub_inq($company);

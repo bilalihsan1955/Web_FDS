@@ -39,19 +39,8 @@ function fds_flush_produk_catalog_cache(): void {
 
 function fds_produk_clean_text($val, bool $allow_strong = false): string {
     $str = (string) $val;
-    if (function_exists('fds_clean_string')) {
-        $str = fds_clean_string($str);
-    } else {
-        $prev = '';
-        $max  = 5;
-        while ($prev !== $str && $max-- > 0) {
-            $prev = $str;
-            $str  = html_entity_decode(wp_specialchars_decode($str, ENT_QUOTES), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-        }
-    }
-    if (function_exists('fds_scrub_legacy_text')) {
-        $str = fds_scrub_legacy_text($str, true, true);
-    }
+    $str = fds_clean_string($str);
+    $str = fds_scrub_legacy_text($str, true, true);
     if ($allow_strong) {
         return trim(wp_kses($str, ['strong' => []]));
     }
@@ -720,12 +709,8 @@ function fds_get_drone_detail_ui(bool $fresh = false): array {
 
     // Allow harmless <br> line break on specs_heading
     $raw_hd = (string) ($merged['specs_heading'] ?? $defaults['specs_heading']);
-    if (function_exists('fds_clean_string')) {
-        $raw_hd = fds_clean_string($raw_hd);
-    }
-    if (function_exists('fds_scrub_legacy_text')) {
-        $raw_hd = fds_scrub_legacy_text($raw_hd, true, true);
-    }
+    $raw_hd = fds_clean_string($raw_hd);
+    $raw_hd = fds_scrub_legacy_text($raw_hd, true, true);
     $merged['specs_heading'] = trim(wp_kses($raw_hd, ['br' => []])) ?: $defaults['specs_heading'];
 
     $merged['cta_secondary_url'] = trim((string) ($merged['cta_secondary_url'] ?? ''));
@@ -853,12 +838,8 @@ function fds_get_bandingkan_content(bool $fresh = false): array {
     }
 
     $raw_guide = (string) ($merged['guide_html'] ?? $defaults['guide_html']);
-    if (function_exists('fds_clean_string')) {
-        $raw_guide = fds_clean_string($raw_guide);
-    }
-    if (function_exists('fds_scrub_legacy_text')) {
-        $raw_guide = fds_scrub_legacy_text($raw_guide, true, true);
-    }
+    $raw_guide = fds_clean_string($raw_guide);
+    $raw_guide = fds_scrub_legacy_text($raw_guide, true, true);
     if (function_exists(__NAMESPACE__ . '\\fds_normalize_drone_links_deep')) {
         $raw_guide = (string) fds_normalize_drone_links_deep($raw_guide);
     }

@@ -5,16 +5,7 @@
 @php
   $fds_blog_clean = static function ($val) {
     $s = (string) $val;
-    if (function_exists('fds_clean_string')) {
-      return fds_clean_string($s);
-    }
-    $prev = '';
-    while ($prev !== $s) {
-      $prev = $s;
-      $s = wp_specialchars_decode($s, ENT_QUOTES);
-      $s = html_entity_decode($s, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-    }
-    return $s;
+    return fds_clean_string($s);
   };
   $paged = max(1, get_query_var('paged'), get_query_var('page'));
   $current_cat_id = is_category() ? get_queried_object_id() : 0;

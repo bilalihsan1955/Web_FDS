@@ -60,9 +60,7 @@ function fds_get_global_contact(bool $fresh = false) {
 
     $cached = !$fresh ? get_transient('fds_global_contact_cache_v4') : false;
     if (!$fresh && $cached !== false && is_array($cached)) {
-        if (function_exists('fds_deep_decode')) {
-            $cached = \fds_deep_decode($cached);
-        }
+        $cached = \fds_deep_decode($cached);
         $static_contact = $cached;
         return $cached;
     }
@@ -176,7 +174,7 @@ function fds_get_global_contact(bool $fresh = false) {
             if (function_exists(__NAMESPACE__ . '\\fds_normalize_drone_links_deep')) {
                 $val = (string) fds_normalize_drone_links_deep($val);
             }
-            return function_exists('fds_scrub_legacy_text') ? \fds_scrub_legacy_text($val) : $val;
+            return \fds_scrub_legacy_text($val);
         })(),
     ];
 
@@ -187,17 +185,8 @@ function fds_get_global_contact(bool $fresh = false) {
             $clean_data[$k] = $v;
             continue;
         }
-        if (function_exists('fds_clean_string')) {
-            $clean_data[$k] = \fds_clean_string($v);
-            continue;
-        }
-        $prev = '';
-        while ($prev !== $v) {
-            $prev = $v;
-            $v = wp_specialchars_decode($v, ENT_QUOTES);
-            $v = html_entity_decode($v, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-        }
-        $clean_data[$k] = $v;
+        $clean_data[$k] = \fds_clean_string($v);
+        continue;
     }
 
     set_transient('fds_global_contact_cache_v4', $clean_data, 12 * HOUR_IN_SECONDS);
@@ -227,12 +216,12 @@ function fds_get_footer_logos() {
     if (is_string($raw)) {
         $decoded = json_decode($raw, true);
         if (is_array($decoded)) {
-            return function_exists('fds_deep_decode') ? \fds_deep_decode($decoded) : $decoded;
+            return \fds_deep_decode($decoded);
         }
     }
 
     if (is_array($raw)) {
-        return function_exists('fds_deep_decode') ? \fds_deep_decode($raw) : $raw;
+        return \fds_deep_decode($raw);
     }
 
     return [];
@@ -373,9 +362,7 @@ function render_global_contact_admin_page() {
         update_option('fds_page_kontak_guide_eyebrow', sanitize_text_field(wp_unslash((string) ($_POST['fds_page_kontak_guide_eyebrow'] ?? ''))));
         update_option('fds_page_kontak_guide_title', sanitize_text_field(wp_unslash((string) ($_POST['fds_page_kontak_guide_title'] ?? ''))));
         $guide_body_clean = wp_kses_post(wp_unslash((string) ($_POST['fds_page_kontak_guide_body'] ?? '')));
-        if (function_exists('fds_scrub_legacy_text')) {
-            $guide_body_clean = \fds_scrub_legacy_text($guide_body_clean);
-        }
+        $guide_body_clean = \fds_scrub_legacy_text($guide_body_clean);
         update_option('fds_page_kontak_guide_body', $guide_body_clean);
 
         delete_transient('fds_global_contact_cache');

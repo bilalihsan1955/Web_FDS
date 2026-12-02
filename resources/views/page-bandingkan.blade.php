@@ -30,19 +30,9 @@
   }
 
   if ($cached_catalog !== false && is_array($cached_catalog) && !$cache_is_stale && !empty($cached_catalog)) {
-    $catalog = function_exists('fds_deep_decode') ? fds_deep_decode($cached_catalog) : $cached_catalog;
+    $catalog = fds_deep_decode($cached_catalog);
   } else {
-    $db_drones = get_posts([
-      'post_type'      => 'drone',
-      'posts_per_page' => -1,
-      'post_status'    => 'publish',
-      'orderby'        => 'menu_order title',
-      'order'          => 'ASC',
-    ]);
-
-    if (function_exists('fds_sort_drone_posts') && !empty($db_drones)) {
-      $db_drones = fds_sort_drone_posts($db_drones);
-    }
+    $db_drones = fds_get_published_drones();
 
     $catalog = [];
 
@@ -110,9 +100,7 @@
       }
     }
 
-    if (function_exists('fds_deep_decode')) {
-      $catalog = fds_deep_decode($catalog);
-    }
+    $catalog = fds_deep_decode($catalog);
     set_transient('fds_bandingkan_catalog_cache_v5', $catalog, 12 * HOUR_IN_SECONDS);
   }
 
@@ -180,61 +168,59 @@
 
   // 4. DEEP DECODE & DEFENSIVE GUARDRAIL SCRUBBING VIA GLOBAL HELPER
   $catalog = fds_deep_decode($catalog);
-  if (function_exists('fds_scrub_legacy_text')) {
-    foreach ($catalog as $cSlug => $cItem) {
-      $sLower  = strtolower((string) $cSlug);
-      $isFerto = (strpos($sLower, 'ferto') === 0);
-      $hasSni  = in_array($sLower, ['ferto-15l', 'ferto-22l', 'ferto-15', 'ferto-22'], true);
+  foreach ($catalog as $cSlug => $cItem) {
+    $sLower  = strtolower((string) $cSlug);
+    $isFerto = (strpos($sLower, 'ferto') === 0);
+    $hasSni  = in_array($sLower, ['ferto-15l', 'ferto-22l', 'ferto-15', 'ferto-22'], true);
 
-      foreach (['name', 'badge', 'tagline', 'desc', 'stat1_num', 'stat1_lbl', 'stat2_num', 'stat2_lbl', 'stat3_num', 'stat3_lbl', 'stat4_num', 'stat4_lbl'] as $fKey) {
-        if (isset($cItem[$fKey]) && is_string($cItem[$fKey]) && $cItem[$fKey] !== '') {
-          $cItem[$fKey] = fds_scrub_legacy_text($cItem[$fKey], $isFerto, $hasSni);
-        }
+    foreach (['name', 'badge', 'tagline', 'desc', 'stat1_num', 'stat1_lbl', 'stat2_num', 'stat2_lbl', 'stat3_num', 'stat3_lbl', 'stat4_num', 'stat4_lbl'] as $fKey) {
+      if (isset($cItem[$fKey]) && is_string($cItem[$fKey]) && $cItem[$fKey] !== '') {
+        $cItem[$fKey] = fds_scrub_legacy_text($cItem[$fKey], $isFerto, $hasSni);
       }
+    }
 
-      if (!empty($cItem['specs']) && is_array($cItem['specs'])) {
-        $cleanSpecs = [];
-        foreach ($cItem['specs'] as $spPair) {
-          if (!is_array($spPair) || count($spPair) < 2) continue;
-          $spLbl    = fds_scrub_legacy_text((string) $spPair[0], $isFerto, $hasSni);
-          $isCertSp = stripos($spLbl, 'sertifikasi') !== false;
-          $spVal    = fds_scrub_legacy_text((string) $spPair[1], $isFerto, $hasSni, !$isCertSp);
-          if (in_array($sLower, ['ferto-15l', 'ferto-15'], true) && (stripos($spLbl, 'payload') !== false || stripos($spLbl, 'kapasitas') !== false)) {
-            if (stripos($spVal, '17') === false) {
-              $spVal = '17 Liter (15 – 17 Liter)';
-            }
+    if (!empty($cItem['specs']) && is_array($cItem['specs'])) {
+      $cleanSpecs = [];
+      foreach ($cItem['specs'] as $spPair) {
+        if (!is_array($spPair) || count($spPair) < 2) continue;
+        $spLbl    = fds_scrub_legacy_text((string) $spPair[0], $isFerto, $hasSni);
+        $isCertSp = stripos($spLbl, 'sertifikasi') !== false;
+        $spVal    = fds_scrub_legacy_text((string) $spPair[1], $isFerto, $hasSni, !$isCertSp);
+        if (in_array($sLower, ['ferto-15l', 'ferto-15'], true) && (stripos($spLbl, 'payload') !== false || stripos($spLbl, 'kapasitas') !== false)) {
+          if (stripos($spVal, '17') === false) {
+            $spVal = '17 Liter (15 – 17 Liter)';
           }
-          if ($spVal === '') {
-            if ($isCertSp) {
-              if ($hasSni) {
-                $spVal = 'TKDN + BMP 60,74% | SNI 9199:2023';
-              } elseif ($isFerto) {
-                $spVal = 'TKDN + BMP 60,74%';
-              } else {
-                continue;
-              }
+        }
+        if ($spVal === '') {
+          if ($isCertSp) {
+            if ($hasSni) {
+              $spVal = 'TKDN + BMP 60,74% | SNI 9199:2023';
+            } elseif ($isFerto) {
+              $spVal = 'TKDN + BMP 60,74%';
             } else {
               continue;
             }
-          }
-          $cleanSpecs[] = [$spLbl, $spVal];
-        }
-        $cItem['specs'] = $cleanSpecs;
-      }
-
-      if (!empty($cItem['for']) && is_array($cItem['for'])) {
-        $cleanFor = [];
-        foreach ($cItem['for'] as $forTxt) {
-          $scrubbedFor = fds_scrub_legacy_text((string) $forTxt, $isFerto, $hasSni);
-          if ($scrubbedFor !== '') {
-            $cleanFor[] = $scrubbedFor;
+          } else {
+            continue;
           }
         }
-        $cItem['for'] = $cleanFor;
+        $cleanSpecs[] = [$spLbl, $spVal];
       }
-
-      $catalog[$cSlug] = $cItem;
+      $cItem['specs'] = $cleanSpecs;
     }
+
+    if (!empty($cItem['for']) && is_array($cItem['for'])) {
+      $cleanFor = [];
+      foreach ($cItem['for'] as $forTxt) {
+        $scrubbedFor = fds_scrub_legacy_text((string) $forTxt, $isFerto, $hasSni);
+        if ($scrubbedFor !== '') {
+          $cleanFor[] = $scrubbedFor;
+        }
+      }
+      $cItem['for'] = $cleanFor;
+    }
+
+    $catalog[$cSlug] = $cItem;
   }
   $modal_categories = fds_deep_decode($modal_categories);
   $json_catalog     = wp_json_encode($catalog);
@@ -578,7 +564,7 @@
         <button type="button" onclick="filterModalCategory('all', this)" class="modal-cat-tab active px-3.5 py-1.5 rounded-full text-[12px] font-semibold bg-[#0f808a] text-white shadow-sm transition-colors cursor-pointer" data-tab-cat="all">{{ $bk['modal_all_tab'] ?? 'Semua' }}</button>
         @foreach($modal_categories as $mSlug => $mName)
         <button type="button" onclick="filterModalCategory('{{ $mSlug }}', this)" class="modal-cat-tab px-3.5 py-1.5 rounded-full text-[12px] font-medium bg-[#f5f5f7] text-[#515154] hover:bg-[#ebebed] hover:text-[#1d1d1f] transition-colors cursor-pointer" data-tab-cat="{{ $mSlug }}">
-          {{ function_exists('fds_clean_string') ? fds_clean_string((string) $mName) : $mName }}
+          {{ fds_clean_string((string) $mName) }}
         </button>
         @endforeach
       </div>
@@ -591,21 +577,21 @@
              data-cat-slug="{{ $dItem['cat_slug'] ?? sanitize_title($dItem['kategori']) }}"
              onclick="selectDroneForActiveSlot('{{ $slugKey }}')">
           <div class="w-20 h-20 bg-[#f5f5f7] rounded-xl flex items-center justify-center p-2 flex-shrink-0">
-            <img src="{!! esc_url($dItem['specs_img'] ?: $dItem['hero_img']) !!}" alt="{{ function_exists('fds_clean_string') ? fds_clean_string((string) $dItem['name']) : $dItem['name'] }}" width="80" height="80" loading="lazy" decoding="async" class="max-w-full max-h-full object-contain">
+            <img src="{!! esc_url($dItem['specs_img'] ?: $dItem['hero_img']) !!}" alt="{{ fds_clean_string((string) $dItem['name']) }}" width="80" height="80" loading="lazy" decoding="async" class="max-w-full max-h-full object-contain">
           </div>
           <div class="flex-1 min-w-0">
             <div class="flex flex-wrap items-center gap-1.5 mb-1">
               @if(!empty($dItem['badge']))
               <span class="text-[12px] font-semibold px-2.5 py-0.5 rounded-full bg-[#0f808a]/10 text-[#0f808a]">
-                {{ function_exists('fds_clean_string') ? fds_clean_string((string) $dItem['badge']) : $dItem['badge'] }}
+                {{ fds_clean_string((string) $dItem['badge']) }}
               </span>
               @endif
             </div>
             <h4 class="text-[16px] font-bold text-[#1d1d1f] group-hover:text-[#0f808a] transition-colors leading-tight mb-1 truncate">
-              {{ function_exists('fds_clean_string') ? fds_clean_string((string) $dItem['name']) : $dItem['name'] }}
+              {{ fds_clean_string((string) $dItem['name']) }}
             </h4>
             <p class="text-[12.5px] text-[#5c5e63] truncate">
-              {{ function_exists('fds_clean_string') ? fds_clean_string((string) $dItem['kategori']) : $dItem['kategori'] }}
+              {{ fds_clean_string((string) $dItem['kategori']) }}
             </p>
           </div>
           <div class="w-8 h-8 rounded-full bg-[#f5f5f7] group-hover:bg-[#0f808a] group-hover:text-white flex items-center justify-center text-[#86868b] transition-colors flex-shrink-0">

@@ -513,9 +513,7 @@ HTML;
                         }
                     }
                     if ($spec_cert !== '' && (stripos($spec_cert, 'TKDN') !== false || stripos($spec_cert, 'SNI') !== false || stripos($spec_cert, 'ISO 9001') !== false)) {
-                        $cleaned_non_ferto = function_exists('fds_scrub_legacy_text')
-                            ? fds_scrub_legacy_text($spec_cert, false, false, false)
-                            : '';
+                        $cleaned_non_ferto = fds_scrub_legacy_text($spec_cert, false, false, false);
                         if ($cleaned_non_ferto === '') {
                             delete_post_meta($d->ID, 'drone_spec_sertifikasi');
                         } else {
@@ -672,9 +670,7 @@ add_action('init', function () {
                 $mk_did     = function_exists(__NAMESPACE__ . '\\fds_get_drone_model_key') ? fds_get_drone_model_key((int) $did) : strtolower((string) get_post_field('post_name', (int) $did));
                 $is_ferto_d = (strpos($mk_did, 'ferto-') === 0);
                 $has_sni_d  = in_array($mk_did, ['ferto-15l', 'ferto-22l'], true);
-                $clean_cert = function_exists('fds_scrub_legacy_text')
-                    ? \fds_scrub_legacy_text($cert_meta, $is_ferto_d, $has_sni_d, false)
-                    : trim((string) preg_replace('/\s*\(\s*Tanpa\s+klaim[^)]*\)/i', '', $cert_meta));
+                $clean_cert = \fds_scrub_legacy_text($cert_meta, $is_ferto_d, $has_sni_d, false);
                 if ($clean_cert === '') {
                     delete_post_meta((int) $did, 'drone_spec_sertifikasi');
                 } else {
@@ -712,9 +708,7 @@ add_action('init', function () {
 
             $cert_meta = (string) get_post_meta($did, 'drone_spec_sertifikasi', true);
             if ($cert_meta !== '' && preg_match('/\bISO\s*9001\b/i', $cert_meta)) {
-                $clean_cert = function_exists('fds_scrub_legacy_text')
-                    ? \fds_scrub_legacy_text($cert_meta, $is_ferto_d, $has_sni_d, false)
-                    : trim((string) preg_replace('/\s*[|·,;\/&]?\s*\bISO\s*9001(?::\d+)?\b\s*/i', '', $cert_meta), " \t\n\r\0\x0B|·,;/&");
+                $clean_cert = \fds_scrub_legacy_text($cert_meta, $is_ferto_d, $has_sni_d, false);
                 if ($clean_cert === '') {
                     delete_post_meta($did, 'drone_spec_sertifikasi');
                 } else {
@@ -731,9 +725,7 @@ add_action('init', function () {
                 foreach ($raw_lines as $rl) {
                     if (stripos($rl, 'Sertifikasi') === 0 && preg_match('/\bISO\s*9001\b/i', $rl) && strpos($rl, ':') !== false) {
                         [$rlabel, $rval] = explode(':', $rl, 2);
-                        $clean_rv = function_exists('fds_scrub_legacy_text')
-                            ? \fds_scrub_legacy_text(trim($rval), $is_ferto_d, $has_sni_d, false)
-                            : trim((string) preg_replace('/\s*[|·,;\/&]?\s*\bISO\s*9001(?::\d+)?\b\s*/i', '', $rval), " \t\n\r\0\x0B|·,;/&");
+                        $clean_rv = \fds_scrub_legacy_text(trim($rval), $is_ferto_d, $has_sni_d, false);
                         $raw_changed = true;
                         if ($clean_rv !== '') {
                             $new_lines[] = trim($rlabel) . ': ' . $clean_rv;
@@ -760,9 +752,7 @@ add_action('init', function () {
                     $m_str      = (string) ($row['model'] ?? '');
                     $row_ferto  = (stripos($m_str, 'FERTO') !== false);
                     $row_sni    = (stripos($m_str, '15') !== false || stripos($m_str, '22') !== false);
-                    $clean_rc   = function_exists('fds_scrub_legacy_text')
-                        ? \fds_scrub_legacy_text((string) $row['cert'], $row_ferto, $row_sni, false)
-                        : '';
+                    $clean_rc   = \fds_scrub_legacy_text((string) $row['cert'], $row_ferto, $row_sni, false);
                     $pk_saved['matrix_rows'][$r_idx]['cert'] = $clean_rc !== '' ? $clean_rc : '—';
                     $pk_updated = true;
                 }

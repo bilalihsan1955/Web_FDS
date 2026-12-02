@@ -9,11 +9,11 @@
 @php
   $clean_ty    = static function ($v): string {
       $str = (string) $v;
-      return function_exists('fds_clean_string') ? fds_clean_string($str) : html_entity_decode(wp_specialchars_decode($str, ENT_QUOTES), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+      return fds_clean_string($str);
   };
   $ref_param   = isset($_GET['ref']) ? $clean_ty(sanitize_text_field(wp_unslash((string) $_GET['ref']))) : '';
   $ui          = function_exists('App\fds_get_layanan_ui_texts') ? \App\fds_get_layanan_ui_texts() : [];
-  if (function_exists('fds_deep_decode') && is_array($ui)) {
+  if (is_array($ui)) {
       $ui = fds_deep_decode($ui);
   }
   $gc          = function_exists('App\fds_get_global_contact') ? \App\fds_get_global_contact() : [];

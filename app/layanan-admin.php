@@ -374,7 +374,7 @@ function fds_handle_layanan_admin_post(string $active_tab, array $tabs): array {
                 'meta_desc'  => fds_admin_unslash_textarea($_POST['seo_meta_desc'] ?? ''),
             ],
         ];
-        update_option($meta['option'], $override, 'no');
+        update_option($meta['option'], $override, false);
     } elseif ($meta['kind'] === 'sektor') {
         $solutions = [];
         $sol_names = $_POST['sol_name'] ?? [];
@@ -529,7 +529,7 @@ function fds_handle_layanan_admin_post(string $active_tab, array $tabs): array {
                 'service_type' => fds_admin_unslash_text($_POST['seo_service_type'] ?? ''),
             ],
         ];
-        update_option($meta['option'], $override, 'no');
+        update_option($meta['option'], $override, false);
     } elseif ($meta['kind'] === 'kategori') {
         $sector_links_raw = $_POST['sector_links'] ?? [];
         $valid_sectors    = array_keys(fds_get_layanan_sectors());
@@ -603,7 +603,7 @@ function fds_handle_layanan_admin_post(string $active_tab, array $tabs): array {
                 'service_type' => fds_admin_unslash_text($_POST['seo_service_type'] ?? ''),
             ],
         ];
-        update_option($meta['option'], $override, 'no');
+        update_option($meta['option'], $override, false);
     } elseif ($meta['kind'] === 'ui') {
         $defaults  = fds_get_default_layanan_ui_texts();
         $existing  = get_option($meta['option'], []);
@@ -620,7 +620,7 @@ function fds_handle_layanan_admin_post(string $active_tab, array $tabs): array {
                     : fds_admin_unslash_text($raw_v);
             }
         }
-        update_option($meta['option'], $ui_save, 'no');
+        update_option($meta['option'], $ui_save, false);
     }
 
     fds_flush_layanan_cache();

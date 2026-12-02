@@ -398,9 +398,7 @@ function fds_get_layanan_hub_data(bool $fresh = false): array {
         $memo['cta_primary_url'] = home_url('/kontak/#hubungi-form');
     }
 
-    if (function_exists('fds_deep_decode')) {
-        $memo = \fds_deep_decode($memo);
-    }
+    $memo = \fds_deep_decode($memo);
 
     return $memo;
 }
@@ -547,14 +545,12 @@ function fds_get_layanan_ui_texts(bool $fresh = false): array {
     ];
     foreach ($arrow_keys as $ak) {
         if (isset($merged[$ak]) && is_string($merged[$ak])) {
-            $decoded = function_exists('fds_clean_string') ? \fds_clean_string($merged[$ak]) : html_entity_decode($merged[$ak], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            $decoded = \fds_clean_string($merged[$ak]);
             $merged[$ak] = trim((string) preg_replace('/(?:\s*(?:→|↗|›|»|->|&rarr;|&rsaquo;|&raquo;|&gt;|>))+$/u', '', $decoded));
         }
     }
 
-    if (function_exists('fds_deep_decode')) {
-        $merged = \fds_deep_decode($merged);
-    }
+    $merged = \fds_deep_decode($merged);
 
     $memo = $merged;
     return $memo;
@@ -613,67 +609,14 @@ function fds_get_all_layanan_paths(): array {
 }
 
 /**
- * Deteksi apakah request saat ini berada pada Hub Layanan, salah satu Sektor, atau salah satu Kategori.
- * Mengembalikan array ['kind' => 'hub'|'sektor'|'kategori', 'slug' => ..., 'data' => ...] atau null.
+ * Konteks Layanan halaman aktif (hub/sektor/kategori) atau null. Logika & memo: App\Layanan\Context.
  */
 function fds_get_current_layanan_context(): ?array {
-    $sectors    = fds_get_layanan_sectors();
-    $categories = fds_get_layanan_categories();
-
-    if (is_page('layanan')) {
-        return [
-            'kind' => 'hub',
-            'slug' => 'layanan',
-            'data' => fds_get_layanan_hub_data(),
-        ];
-    }
-
-    foreach ($sectors as $slug => $data) {
-        if (is_page('layanan/' . $slug) || (is_page($slug) && fds_is_child_of_layanan())) {
-            return [
-                'kind' => 'sektor',
-                'slug' => $slug,
-                'data' => $data,
-            ];
-        }
-    }
-
-    foreach ($categories as $slug => $data) {
-        if (is_page('layanan/' . $slug) || (is_page($slug) && fds_is_child_of_layanan())) {
-            return [
-                'kind' => 'kategori',
-                'slug' => $slug,
-                'data' => $data,
-            ];
-        }
-    }
-
-    // Fallback berbasis template file jika slug halaman disesuaikan di WP Admin
-    $tpl = get_page_template_slug(get_queried_object_id());
-    $post_slug = get_post_field('post_name', get_queried_object_id());
-    if ($tpl === 'template-layanan-hub.blade.php') {
-        return ['kind' => 'hub', 'slug' => 'layanan', 'data' => fds_get_layanan_hub_data()];
-    }
-    if ($tpl === 'template-layanan-sektor.blade.php' && isset($sectors[$post_slug])) {
-        return ['kind' => 'sektor', 'slug' => $post_slug, 'data' => $sectors[$post_slug]];
-    }
-    if ($tpl === 'template-layanan-kategori.blade.php' && isset($categories[$post_slug])) {
-        return ['kind' => 'kategori', 'slug' => $post_slug, 'data' => $categories[$post_slug]];
-    }
-
-    return null;
+    return Layanan\Context::current();
 }
 
 function fds_is_child_of_layanan(): bool {
-    $qid = get_queried_object_id();
-    if (!$qid) {
-        return false;
-    }
-    $parent_id = (int) wp_get_post_parent_id($qid);
-    if ($parent_id <= 0) {
-        return false;
-    }
-    return get_post_field('post_name', $parent_id) === 'layanan';
+    return Layanan\Context::isChildOfLayanan();
 }
 
 /**

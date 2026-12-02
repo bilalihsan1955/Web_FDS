@@ -7,16 +7,7 @@
       the_post();
       $fds_post_clean = static function ($val) {
         $s = (string) $val;
-        if (function_exists('fds_clean_string')) {
-          return fds_clean_string($s);
-        }
-        $prev = '';
-        while ($prev !== $s) {
-          $prev = $s;
-          $s = wp_specialchars_decode($s, ENT_QUOTES);
-          $s = html_entity_decode($s, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-        }
-        return $s;
+        return fds_clean_string($s);
       };
       $post_id            = get_the_ID();
       $single_title_clean = $fds_post_clean(get_the_title());

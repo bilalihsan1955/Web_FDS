@@ -232,16 +232,7 @@ function fds_get_solusi_data() {
     // Decode HTML entities berulang (&amp;amp; → &amp; → &, dll)
     $fds_deep_decode = function ($str) {
         if (!is_string($str)) return $str;
-        if (function_exists('fds_clean_string')) {
-            return \fds_clean_string($str);
-        }
-        $prev = '';
-        while ($prev !== $str) {
-            $prev = $str;
-            $str = wp_specialchars_decode($str, ENT_QUOTES);
-            $str = html_entity_decode($str, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-        }
-        return $str;
+        return \fds_clean_string($str);
     };
 
     foreach ($normalized_cards as &$nc) {

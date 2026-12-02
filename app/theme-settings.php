@@ -197,9 +197,7 @@ function fds_get_navbar_brand(bool $fresh = false) {
     if (!$fresh) {
         $cached = get_transient('fds_navbar_brand_cache_v4');
         if (is_array($cached) && !empty($cached)) {
-            if (function_exists('fds_deep_decode')) {
-                $cached = \fds_deep_decode($cached);
-            }
+            $cached = \fds_deep_decode($cached);
             $memo = $cached;
             return $memo;
         }
@@ -330,9 +328,7 @@ function fds_get_navbar_brand(bool $fresh = false) {
         })(),
     ];
 
-    if (function_exists('fds_deep_decode')) {
-        $memo = \fds_deep_decode($memo);
-    }
+    $memo = \fds_deep_decode($memo);
 
     set_transient('fds_navbar_brand_cache_v4', $memo, 12 * HOUR_IN_SECONDS);
     return $memo;
@@ -368,7 +364,7 @@ add_action('admin_head', function () {
 // 4c. PENGATURAN NAMA TAB BROWSER & DOCUMENT TITLE SETIAP HALAMAN
 add_filter('document_title_parts', function ($title_parts) {
     $clean = function ($s) {
-        return function_exists('fds_clean_string') ? \fds_clean_string((string) $s) : (string) $s;
+        return \fds_clean_string((string) $s);
     };
     $brand_text = $clean(get_option('fds_navbar_brand_text', null));
     if (empty($brand_text) || $brand_text === 'FDS') {
@@ -514,7 +510,7 @@ add_filter('document_title_parts', function ($title_parts) {
 
 add_filter('document_title_separator', function ($sep) {
     $raw = get_option('fds_tab_title_separator', '–');
-    return function_exists('fds_clean_string') ? \fds_clean_string((string) $raw) : $raw;
+    return \fds_clean_string((string) $raw);
 });
 
 // 5. TAMPILAN HALAMAN PENGATURAN WP ADMIN
@@ -637,7 +633,7 @@ function render_navbar_settings_admin_page() {
         update_option('fds_menu_layanan_item2_desc', $menu_layanan_item2_desc);
         update_option('fds_menu_layanan_cta_text', $menu_layanan_cta_text);
         update_option('fds_menu_layanan_cta_url', $menu_layanan_cta_url);
-        update_option('fds_navbar_cta_customized', 1, 'no');
+        update_option('fds_navbar_cta_customized', 1, false);
         delete_transient('fds_navbar_brand_cache_v2');
         delete_transient('fds_navbar_brand_cache_v3');
         delete_transient('fds_navbar_brand_cache_v4');
@@ -673,7 +669,7 @@ function render_navbar_settings_admin_page() {
                     ];
                 }
             }
-            update_option('fds_footer_logos', json_encode($cleaned_logos, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), 'no');
+            update_option('fds_footer_logos', json_encode($cleaned_logos, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), false);
         }
 
         // Sinkronkan ke Core WordPress blogname & blogdescription
@@ -1381,7 +1377,7 @@ function render_navbar_settings_admin_page() {
                                             ]);
                                             if (!is_wp_error($fds_menu_cats)) {
                                                 foreach ($fds_menu_cats as $fds_menu_cat) {
-                                                    echo '<option value="' . esc_attr((int) $fds_menu_cat->term_id) . '" '
+                                                    echo '<option value="' . esc_attr((string) (int) $fds_menu_cat->term_id) . '" '
                                                         . selected((string) $brand_data['menu_prod_primary_cat'], (string) (int) $fds_menu_cat->term_id, false) . '>'
                                                         . esc_html($fds_menu_cat->name) . '</option>';
                                                 }
@@ -1468,7 +1464,7 @@ function render_navbar_settings_admin_page() {
                         <div>
                             <label style="display: block; font-size: 12px; font-weight: 600; color: #334155; margin-bottom: 4px;">Tinggi Logo Global (px)</label>
                             <div style="display: flex; align-items: center; gap: 6px;">
-                                <input type="number" name="fds_footer_logo_height" value="<?php echo esc_attr($footer_logo_height); ?>" min="15" max="80" style="width: 90px; border: 1px solid #cbd5e1; border-radius: 6px; padding: 6px 10px; font-size: 13px;">
+                                <input type="number" name="fds_footer_logo_height" value="<?php echo esc_attr((string) $footer_logo_height); ?>" min="15" max="80" style="width: 90px; border: 1px solid #cbd5e1; border-radius: 6px; padding: 6px 10px; font-size: 13px;">
                                 <span style="font-size: 12px; color: #64748b;">px (Default: 28px)</span>
                             </div>
                         </div>
@@ -1791,7 +1787,7 @@ add_action('add_meta_boxes', function () {
 function render_tab_title_meta_box($post) {
     wp_nonce_field('fds_tab_title_meta_nonce_action', 'fds_tab_title_meta_nonce');
     $clean = function ($s) {
-        return function_exists('fds_clean_string') ? \fds_clean_string((string) $s) : (string) $s;
+        return \fds_clean_string((string) $s);
     };
     $current_custom_title = $clean(get_post_meta($post->ID, '_fds_custom_tab_title', true));
     $brand_text = $clean(get_option('fds_navbar_brand_text', null) ?: (get_bloginfo('name') ?: 'Full Drone Solutions'));

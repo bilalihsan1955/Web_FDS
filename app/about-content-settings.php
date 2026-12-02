@@ -66,7 +66,7 @@ function fds_get_about_activities() {
             $name = trim((string) ($item['name'] ?? ''));
             if (!empty($name)) {
                 $decode_fn = function ($s) {
-                    return function_exists('fds_clean_string') ? \fds_clean_string((string) $s) : html_entity_decode(wp_specialchars_decode((string) $s, ENT_QUOTES), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                    return \fds_clean_string((string) $s);
                 };
                 $items[] = [
                     'cat'  => $decode_fn($item['cat'] ?? ''),
@@ -152,9 +152,7 @@ function fds_get_about_gallery() {
     // Recursively decode all HTML entities (e.g. &amp;amp; -> &)
     foreach ($items as &$it) {
         if (!empty($it['title']) && is_string($it['title'])) {
-            $it['title'] = function_exists('fds_clean_string')
-                ? \fds_clean_string($it['title'])
-                : html_entity_decode(wp_specialchars_decode($it['title'], ENT_QUOTES), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            $it['title'] = \fds_clean_string($it['title']);
         }
     }
     unset($it);
@@ -172,9 +170,7 @@ function fds_get_about_content(bool $fresh = false) {
     if (!$fresh) {
         $cached = get_transient('fds_about_content_cache_v3');
         if ($cached !== false && is_array($cached)) {
-            if (function_exists('fds_deep_decode')) {
-                $cached = \fds_deep_decode($cached);
-            }
+            $cached = \fds_deep_decode($cached);
             $static_about = $cached;
             return $cached;
         }
@@ -304,16 +300,7 @@ function fds_get_about_content(bool $fresh = false) {
     // Decode semua HTML entities berulang (&amp;amp; → &amp; → &, dll)
     $clean_data = array_map(function($v) {
         if (!is_string($v)) return $v;
-        if (function_exists('fds_clean_string')) {
-            return \fds_clean_string($v);
-        }
-        $prev = '';
-        while ($prev !== $v) {
-            $prev = $v;
-            $v = wp_specialchars_decode($v, ENT_QUOTES);
-            $v = html_entity_decode($v, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-        }
-        return $v;
+        return \fds_clean_string($v);
     }, $data);
 
     set_transient('fds_about_content_cache_v3', $clean_data, 12 * HOUR_IN_SECONDS);
@@ -415,15 +402,7 @@ function render_about_content_admin_page() {
 
             foreach ($titles as $idx => $title) {
                 $title_clean = sanitize_text_field((string) $title);
-                if (function_exists('fds_clean_string')) {
-                    $title_clean = \fds_clean_string($title_clean);
-                } else {
-                    $prev = '';
-                    while ($prev !== $title_clean && strpos($title_clean, '&') !== false) {
-                        $prev = $title_clean;
-                        $title_clean = html_entity_decode(wp_specialchars_decode($title_clean, ENT_QUOTES), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-                    }
-                }
+                $title_clean = \fds_clean_string($title_clean);
                 $img_clean   = esc_url_raw((string) ($imgs[$idx] ?? ''));
                 if (empty($title_clean) && empty($img_clean)) continue;
 

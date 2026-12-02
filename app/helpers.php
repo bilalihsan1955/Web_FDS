@@ -272,6 +272,34 @@ if (!function_exists('fds_sort_drone_posts')) {
     }
 }
 
+if (!function_exists('fds_get_published_drones')) {
+    /**
+     * Semua drone berstatus publish, sudah diurutkan dengan fds_sort_drone_posts().
+     * Dihitung sekali per request lalu dipakai ulang oleh mega menu, beranda, bandingkan,
+     * kontak, schema katalog, dan /llms.txt. Memo ikut reset saat drone disimpan
+     * (fds_drone_cache_gen naik di hook save_post_drone).
+     *
+     * @return \WP_Post[]
+     */
+    function fds_get_published_drones(): array {
+        static $memo = null;
+
+        $gen = (int) ($GLOBALS['fds_drone_cache_gen'] ?? 0);
+        if ($memo === null || $memo['gen'] !== $gen) {
+            $posts = get_posts([
+                'post_type'      => 'drone',
+                'posts_per_page' => -1,
+                'post_status'    => 'publish',
+                'orderby'        => 'menu_order ID',
+                'order'          => 'ASC',
+            ]);
+            $memo = ['gen' => $gen, 'posts' => fds_sort_drone_posts($posts)];
+        }
+
+        return $memo['posts'];
+    }
+}
+
 if (!function_exists('fds_resolve_mitra_alt')) {
     /**
      * Resolusi nama institusi resmi untuk alt text logo mitra berdasarkan identifikasi visual file logo.
