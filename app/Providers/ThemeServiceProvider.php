@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Chatbot\Chatbot;
 use App\View\InlinePartials;
 use Roots\Acorn\Sage\SageServiceProvider;
 
@@ -27,5 +28,6 @@ class ThemeServiceProvider extends SageServiceProvider
         parent::boot();
 
         InlinePartials::register();
+        Chatbot::register();
     }
 }

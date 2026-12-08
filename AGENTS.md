@@ -135,6 +135,7 @@ fds-theme/
 ├── scripts/check-file-size.mjs     # File size ratchet (Rule 18) + file-size-baseline.json
 ├── CODEBASE_AUDIT_2026-12-02.md    # Architecture & clean-code audit, target structure, refactor plan
 ├── docs/design-reference/          # Figma/SVG design references (not shipped)
+├── docker/ollama/compose.yaml      # Local Ollama server for the chatbot (127.0.0.1:11434; not shipped, blocked by .htaccess)
 ├── CHANGELOG.md                    # Chronological record of verified changes & releases
 ├── AGENTS.md                       # AI behavioral & architectural rules (v2.5)
 ├── GEMINI.md                       # Antigravity / Gemini quick reference directives
@@ -149,6 +150,7 @@ fds-theme/
 │   ├── helpers.php                 # fds_clean_string, fds_deep_decode, fds_scrub_legacy_text, fds_get_published_drones, pagination, image sizing
 │   ├── Drone/                      # MegaMenu (navbar/mobile/footer product data), HomepageLineup (#produk rows & tabs)
 │   ├── Layanan/Context.php         # Memoized current Layanan context (hub/sektor/kategori)
+│   ├── Chatbot/                    # AI chatbot: Settings, OllamaClient, Assistant (llms.txt knowledge + Rule 13 guardrails), RestController (/wp-json/fds/v1/chat), AdminPage
 │   ├── View/Composers/             # LayoutHead, Navigation, Footer (layouts.app) · FrontPage, HomeContact (front-page) · Post, Comments
 │   ├── View/InlinePartials.php     # @inline('view') compile-time partials + auto-recompile manifest
 │   ├── security.php                # OWASP headers, staging noindex guard, LiteSpeed AJAX no-cache
@@ -195,7 +197,7 @@ fds-theme/
 │   │   └── components/                         # drone-card, service-card, service-faq, service-sticky-bar, breadcrumbs, cta-band, etc.
 │   ├── css/app.css                 # Tailwind directives, accordion chevrons, stretched-link hover, wave performance isolation
 │   └── js/app.js                   # Native scroll reveals, Lenis, GA4 lead & click_quotation_cta / click_whatsapp tracking
-│       modules/                    # navigation, edge-carousel (Solusi & Newsroom), drone-filter, reveal-groups
+│       modules/                    # navigation, edge-carousel (Solusi & Newsroom), drone-filter, reveal-groups, chatbot (lazy-loaded)
 └── public/
     ├── build/                      # Compiled Vite production assets (manifest, css, js)
     └── images/                     # Local optimized imagery (cutouts, drones, sectors, site)

@@ -3,23 +3,18 @@ import Lenis from 'lenis';
 import './modules/navigation.js';
 import './modules/edge-carousel.js';
 import './modules/drone-filter.js';
-import { processRevealGroups } from './modules/reveal-groups.js';
+import { processRevealGroups, markCardSettled } from './modules/reveal-groups.js';
+
+// Chatbot AI: modul diunduh hanya bila widget dirender (chatbot aktif di WP Admin).
+document.addEventListener('DOMContentLoaded', () => {
+  const chatbotRoot = document.querySelector('[data-fds-chatbot]');
+  if (chatbotRoot) import('./modules/chatbot.js').then(({ initChatbot }) => initChatbot(chatbotRoot));
+});
 
 // Initialize on client side with zero main-thread scroll blocking (0ms TBT)
 if (typeof window !== 'undefined') {
   const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let fdsLenisInstance = null;
-
-  // Mark interactive card reveal transitions settled so subsequent hover lift is instant (0ms delay)
-  const markCardSettled = (el) => {
-    if (!el || !el.classList || !el.classList.contains('fds-service-card') || el.classList.contains('fds-aos-settled')) {
-      return;
-    }
-    const delayMs = parseInt(el.getAttribute('data-aos-delay') || '0', 10);
-    window.setTimeout(() => {
-      el.classList.add('fds-aos-settled');
-    }, Math.max(0, delayMs) + 460);
-  };
 
   // 2. Zero-Reflow Native IntersectionObserver for [data-aos] (Replaces layout-thrashing AOS.js offsetTop loop)
   let aosObserver = null;

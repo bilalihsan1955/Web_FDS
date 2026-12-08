@@ -41,3 +41,14 @@ export function processRevealGroups() {
     });
   });
 }
+
+/** Tandai kartu interaktif selesai reveal agar efek hover berikutnya langsung (tanpa delay). */
+export function markCardSettled(el) {
+  if (!el || !el.classList || !el.classList.contains('fds-service-card') || el.classList.contains('fds-aos-settled')) {
+    return;
+  }
+  const delayMs = parseInt(el.getAttribute('data-aos-delay') || '0', 10);
+  window.setTimeout(() => {
+    el.classList.add('fds-aos-settled');
+  }, Math.max(0, delayMs) + 460);
+}

@@ -51,6 +51,10 @@
       </div>
     </dialog>
 
+    @if($fds_chatbot)
+      @inline('partials.chatbot')
+    @endif
+
     <?php do_action('get_footer'); ?>
     <?php wp_footer(); ?>
   </body>

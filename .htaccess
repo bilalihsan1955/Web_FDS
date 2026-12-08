@@ -7,7 +7,7 @@ Options -Indexes
 <IfModule mod_rewrite.c>
 RewriteEngine On
 RewriteRule (^|/)\. - [F,L]
-RewriteRule ^(scratch|scripts|docs|node_modules|vendor|app|storage|tests|database|bootstrap)(/|$) - [F,L]
+RewriteRule ^(scratch|scripts|docs|docker|node_modules|vendor|app|storage|tests|database|bootstrap)(/|$) - [F,L]
 RewriteRule ^resources/(views|lang|css|js)(/|$) - [F,L]
 </IfModule>
 

@@ -4,6 +4,39 @@
 
 ---
 
+## [Unreleased] — branch `feature/chatbot-ollama`
+### Chatbot AI Lokal (Ollama di Docker: Qwen3.5 4B & DeepSeek-R1 8B) — Nonaktif di Produksi, Otomatis Aktif di Lingkungan Lokal
+- **Server model ([`docker/ollama/compose.yaml`](docker/ollama/compose.yaml)):**
+  - `ollama/ollama:0.40.21` dengan port hanya di `127.0.0.1:11434`, karena API Ollama tanpa autentikasi.
+  - Volume model `fds-ollama-models`; `KEEP_ALIVE` 30 menit; dua model boleh dimuat bersamaan; satu permintaan per model sekaligus (`NUM_PARALLEL` 1), yang lain antre.
+  - Model: `qwen3.5:4b` (3,32 GB) dan `deepseek-r1:8b` (5,23 GB). Berjalan dengan CPU saja, tanpa GPU NVIDIA.
+- **Backend ([`app/Chatbot/`](app/Chatbot)):**
+  - `Settings` menyimpan opsi `fds_chatbot_settings`. Default-nya nonaktif di produksi/staging dan otomatis aktif bila `WP_ENVIRONMENT_TYPE` = `local`/`development` (fds.local); pengaturan yang disimpan di WP Admin selalu menang. Konstanta opsional `FDS_OLLAMA_URL`.
+  - Prompt menyertakan panduan peran produk (FERTO penyemprotan, DELTAV pemetaan, MULTIPURPOSE inspeksi, DELFRO kargo) agar model tidak menyarankan FERTO untuk pemetaan.
+  - `OllamaClient` memanggil `/api/chat` tanpa streaming dengan `think:false` (ada fallback untuk model tanpa mode berpikir) dan `/api/tags`.
+  - `Assistant` memakai prompt sistem berisi aturan Rule 13, ditambah isi `/llms.txt` sebagai basis pengetahuan. Jawaban dibersihkan dari blok `<think>`, tautan markdown `[judul](url)` diubah jadi `judul (url)`, lalu disaring `fds_scrub_legacy_text()`. Jawaban kosong (model kehabisan token saat "berpikir") ditangani sebagai galat.
+  - `RestController` menyediakan `POST /wp-json/fds/v1/chat` dengan proteksi: hanya aktif bila diaktifkan, Origin/Referer harus domain sendiri, batas 10/menit & 120/hari per IP, validasi riwayat (12 giliran, 1.000 karakter per pertanyaan), dan `Cache-Control: no-store`.
+- **WP Admin → Pesan Masuk → Chatbot AI ([`AdminPage`](app/Chatbot/AdminPage.php), view [`admin/chatbot`](resources/views/admin/chatbot.blade.php)):** aktif/nonaktif, server Ollama, pilihan model (terdeteksi dari server), sapaan, panjang jawaban, temperature, dan tombol "Uji Model Aktif".
+- **Widget ([`partials/chatbot`](resources/views/partials/chatbot.blade.php), [`modules/chatbot.js`](resources/js/modules/chatbot.js)):**
+  - Tombol bulat teal di **kiri bawah**, karena kanan bawah dipakai plugin social chat (WhatsApp) dan snackbar formulir. Ikonnya berganti chat/× saat panel dibuka/ditutup.
+  - Panel bergaya navbar situs: header putih dengan judul Archivo dan garis pemisah tipis (tidak lagi teal sehingga tidak menyatu dengan gelembung pengguna), area pesan `#f5f5f7` dengan gelembung asisten putih dan pengguna teal, serta catatan "jawaban dibuat AI" di bawah kolom input.
+  - Riwayat percakapan disimpan di `sessionStorage`.
+  - Jawaban dirender sebagai teks; hanya tautan ke domain sendiri dan `wa.me` yang dijadikan link.
+  - Event GA4 `chatbot_open` dan `chatbot_message` dikirim tanpa isi pesan.
+  - Saat nonaktif, widget tidak dirender dan JS chatbot tidak diunduh (lazy `import()`).
+- **Hasil uji model (CPU Ryzen AI 7 350, tanpa GPU):**
+  - **Qwen3.5 4B (disarankan):**
+    - Kecepatan sekitar 17 token/detik. Waktu jawaban 8–25 detik, dan sekitar 40 detik untuk pertanyaan pertama setelah model dimuat.
+    - Konteks `/llms.txt` (±2.700 token) diproses ulang di setiap pertanyaan (±9 detik), karena arsitektur hibrida Qwen3.5 tidak mendukung cache prompt di Ollama 0.40.21.
+    - Jawaban sesuai data situs: harga diarahkan ke sales, TKDN hanya FERTO, DELFRO 3–10 kg.
+  - **DeepSeek-R1 8B (tidak disarankan untuk chatbot publik):**
+    - Kecepatan sekitar 8,5 token/detik, 46–114 detik per jawaban.
+    - Tetap "berpikir" walau `think:false`, sehingga jawaban sering terpotong atau kosong.
+- **Uji end-to-end di fds.local** (chatbot diaktifkan sementara lewat filter lokal, tanpa mengubah database): endpoint WordPress dan widget di browser menjawab benar dengan tautan yang bisa diklik; riwayat percakapan tersimpan. Penjagaan endpoint diuji: tanpa Origin 403, domain asing 403, format salah 400, model belum siap 503. Endpoint dan uji admin menaikkan `set_time_limit` ke 180 detik, karena di Windows batas eksekusi PHP dihitung dengan jam dinding.
+- **Verifikasi (chatbot nonaktif):** HTML 27 halaman identik dengan v2.7.0, `POST /wp-json/fds/v1/chat` → 404, PHPStan 0 error, ESLint bersih, `check:size` OK. `markCardSettled` dipindah dari `app.js` ke `modules/reveal-groups.js`.
+
+---
+
 ## [v2.7.0] — 2026-12-02
 ### Fase 2: Pemisahan UI vs Logika (View Composer), Layout & Beranda Dipecah ke Partial, JS Inline ke Modul — Tanpa Perubahan Tampilan, SEO, maupun Performa
 - **Logika data keluar dari view (Rule 18).** Blok `@php` di layout dan beranda pindah ke View Composer dan kelas domain:

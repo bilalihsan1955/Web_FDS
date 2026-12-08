@@ -1,0 +1,33 @@
+# Server Ollama untuk chatbot AI FDS (App\Chatbot) — model Qwen3.5 4B & DeepSeek-R1 8B.
+#
+#   docker compose -f docker/ollama/compose.yaml up -d
+#   docker exec fds-ollama ollama pull qwen3.5:4b
+#   docker exec fds-ollama ollama pull deepseek-r1:8b
+#
+# Port hanya dibuka ke 127.0.0.1: API Ollama tidak punya autentikasi, jadi jangan dibuka ke
+# jaringan/internet. WordPress lokal (fds.local) mengaksesnya di http://127.0.0.1:11434.
+# Folder ini tidak ikut ZIP tema dan diblokir dari HTTP oleh .htaccess.
+name: fds-ollama
+
+services:
+  ollama:
+    # Versi dikunci agar hasil sama di setiap mesin; naikkan manual setelah diuji.
+    image: ollama/ollama:0.40.21
+    container_name: fds-ollama
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:11434:11434"
+    volumes:
+      - ollama-models:/root/.ollama
+    environment:
+      # Model tetap di RAM 30 menit setelah dipakai agar pertanyaan berikutnya tidak menunggu load ulang.
+      OLLAMA_KEEP_ALIVE: "30m"
+      # Dua model (4B + 8B, ±9 GB) muat bersamaan di RAM 31 GB.
+      OLLAMA_MAX_LOADED_MODELS: "2"
+      # Tanpa GPU, satu permintaan per model sekaligus lebih stabil; permintaan lain antre.
+      OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_CONTEXT_LENGTH: "8192"
+
+volumes:
+  ollama-models:
+    name: fds-ollama-models
