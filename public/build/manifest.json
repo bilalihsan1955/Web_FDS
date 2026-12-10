@@ -44,7 +44,7 @@
     "src": "resources/fonts/plus-jakarta-sans-latin.woff2"
   },
   "resources/js/app.js": {
-    "file": "assets/app-rng28n-u.js",
+    "file": "assets/app-B0TTkhng.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
@@ -62,7 +62,7 @@
     "isEntry": true
   },
   "resources/js/modules/chatbot.js": {
-    "file": "assets/chatbot-DsFgqZhP.js",
+    "file": "assets/chatbot-BXAu_FND.js",
     "name": "chatbot",
     "src": "resources/js/modules/chatbot.js",
     "isDynamicEntry": true

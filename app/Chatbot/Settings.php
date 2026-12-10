@@ -15,6 +15,9 @@ class Settings
 {
     public const OPTION = 'fds_chatbot_settings';
 
+    /** Batas tunggu jawaban model (detik). Lebih dari ini pengunjung diarahkan ke formulir/WhatsApp. */
+    public const REQUEST_TIMEOUT = 60;
+
     /** Model yang disarankan untuk dipilih di WP Admin (tag Ollama → label). */
     public const SUGGESTED_MODELS = [
         'qwen3.5:4b'     => 'Qwen3.5 4B — disarankan (±17 token/detik di CPU)',
@@ -30,6 +33,12 @@ class Settings
             'welcome'     => 'Halo, saya asisten virtual Full Drone Solutions. Silakan tanya soal drone FERTO, DELTAV, DELFRO, layanan pemetaan, atau pelatihan pilot.',
             'max_tokens'  => 400,
             'temperature' => 0.3,
+            // Pertanyaan yang diproses model bersamaan; sisanya diminta menunggu (lihat Slots).
+            // Server CPU (OLLAMA_NUM_PARALLEL=1) hanya menjawab satu per satu, jadi 1 slot cukup
+            // dan tidak ada proses PHP yang tertahan menunggu antrean di Ollama.
+            'max_concurrent' => 1,
+            // Umur cache jawaban pertanyaan pembuka (jam); 0 = tanpa cache.
+            'cache_hours'    => 72,
         ];
     }
 
@@ -66,6 +75,8 @@ class Settings
             'welcome'     => $welcome !== '' ? $welcome : $defaults['welcome'],
             'max_tokens'  => max(64, min(2048, (int) ($input['max_tokens'] ?? $defaults['max_tokens']))),
             'temperature' => max(0.0, min(1.5, (float) ($input['temperature'] ?? $defaults['temperature']))),
+            'max_concurrent' => max(1, min(8, (int) ($input['max_concurrent'] ?? $defaults['max_concurrent']))),
+            'cache_hours'    => max(0, min(720, (int) ($input['cache_hours'] ?? $defaults['cache_hours']))),
         ], true);
     }
 }

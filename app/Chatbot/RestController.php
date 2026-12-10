@@ -2,19 +2,26 @@
 
 namespace App\Chatbot;
 
+use App\Support\ClientIp;
+
 /**
  * Endpoint publik POST /wp-json/fds/v1/chat untuk widget chatbot.
  *
- * Proteksi: hanya aktif bila chatbot diaktifkan, hanya menerima permintaan dari domain situs
- * sendiri (Origin/Referer), dan dibatasi per IP (per menit & per hari). Tidak memakai nonce
- * karena halaman di-cache LiteSpeed (nonce basi) dan endpoint ini tidak mengubah data.
+ * Urutan penjagaan (yang murah lebih dulu, model AI paling akhir):
+ * 1. Chatbot aktif, permintaan dari domain situs sendiri (Origin/Referer), format pesan valid.
+ * 2. Lonjakan lalu lintas → verifikasi Turnstile (bila kunci Turnstile diatur), lihat HumanCheck.
+ * 3. Kuota per IP: 10/menit dan 120/hari (IPv6 per /64), lihat RateLimiter.
+ * 4. Jawaban instan (QuickAnswers) atau cache jawaban (AnswerCache): tanpa memanggil model.
+ * 5. Slot model (Slots): maksimal N pertanyaan diproses bersamaan; sisanya langsung dijawab
+ *    "sedang ramai" (503 + Retry-After) dan widget mencoba lagi, sehingga proses PHP tidak
+ *    tertahan dan halaman lain di situs tetap cepat.
+ * Tanpa nonce karena halaman di-cache LiteSpeed (nonce basi) dan endpoint ini tidak mengubah data.
  */
 class RestController
 {
-    public const NAMESPACE  = 'fds/v1';
-    public const ROUTE      = '/chat';
-    private const PER_MINUTE = 10;
-    private const PER_DAY    = 120;
+    public const NAMESPACE   = 'fds/v1';
+    public const ROUTE       = '/chat';
+    private const RETRY_AFTER = 5;
 
     public static function register(): void
     {
@@ -38,39 +45,121 @@ class RestController
         if (!self::sameSite($request)) {
             return self::error('Permintaan ditolak.', 403);
         }
-        if (!self::withinRateLimit()) {
-            return self::error('Terlalu banyak pertanyaan dalam waktu singkat. Silakan coba lagi sebentar lagi.', 429);
-        }
-
-        // Model di CPU bisa butuh >30 detik; di Windows batas eksekusi PHP dihitung dengan jam dinding.
-        if (function_exists('set_time_limit')) {
-            @set_time_limit(180);
-        }
-
-        $messages = $request->get_json_params()['messages'] ?? null;
+        $body     = $request->get_json_params();
+        $body     = is_array($body) ? $body : [];
+        $messages = $body['messages'] ?? null;
         if (!is_array($messages)) {
             return self::error('Format pesan tidak valid.', 400);
         }
-
         try {
-            $answer = (new Assistant(new OllamaClient()))->reply($messages);
+            $history = Assistant::sanitizeHistory($messages);
         } catch (\InvalidArgumentException $e) {
             return self::error($e->getMessage(), 400);
+        }
+
+        $ip    = ClientIp::resolve();
+        $extra = [];
+        if (RateLimiter::surging(RateLimiter::globalHit())) {
+            $check = self::humanCheck($ip, $body);
+            if ($check instanceof \WP_REST_Response) {
+                return $check;
+            }
+            $extra = $check;
+        }
+        $limiter = new RateLimiter($ip);
+        if (!$limiter->allowed()) {
+            return self::error('Terlalu banyak pertanyaan dalam waktu singkat. Silakan coba lagi sebentar lagi.', 429, $extra);
+        }
+
+        return self::answer($history, $limiter, $extra);
+    }
+
+    /**
+     * @param array<int, array{role: string, content: string}> $history
+     * @param array<string, string> $extra Data tambahan untuk widget (mis. tiket verifikasi).
+     */
+    private static function answer(array $history, RateLimiter $limiter, array $extra): \WP_REST_Response
+    {
+        $quick = QuickAnswers::match((string) end($history)['content']);
+        if ($quick !== null) {
+            $limiter->hit();
+
+            return self::ok(['reply' => $quick, 'source' => 'quick'] + $extra);
+        }
+
+        $settings = Settings::get();
+        $cache    = new AnswerCache($settings);
+        $key      = $cache->key($history);
+        $cached   = $cache->get($key);
+        if ($cached !== null) {
+            $limiter->hit();
+
+            return self::ok($cached + ['source' => 'cache'] + $extra);
+        }
+
+        $slots = new Slots((int) $settings['max_concurrent']);
+        if (!$slots->acquire()) {
+            $response = self::error(
+                QuickAnswers::fallback('Asisten sedang melayani banyak pertanyaan.'),
+                503,
+                ['busy' => true, 'retry_after' => self::RETRY_AFTER] + $extra,
+            );
+            $response->header('Retry-After', (string) self::RETRY_AFTER);
+
+            return $response;
+        }
+
+        $limiter->hit();
+        if (function_exists('set_time_limit')) {
+            @set_time_limit(Settings::REQUEST_TIMEOUT + 30);
+        }
+        try {
+            $answer = (new Assistant(new OllamaClient()))->reply($history);
         } catch (\RuntimeException $e) {
             error_log('[FDS Chatbot] ' . $e->getMessage());
 
-            return self::error('Asisten sedang tidak tersedia. Silakan hubungi tim kami lewat formulir kontak atau WhatsApp.', 503);
+            return self::error(QuickAnswers::fallback('Asisten sedang tidak tersedia.'), 503, $extra);
+        } finally {
+            $slots->release();
+        }
+        $cache->put($key, $answer);
+
+        return self::ok($answer + ['source' => 'model'] + $extra);
+    }
+
+    /**
+     * Saat lonjakan: lolos bila membawa tiket valid atau token Turnstile yang valid.
+     *
+     * @return array<string, string>|\WP_REST_Response Data tambahan (tiket baru) atau respons tantangan.
+     */
+    private static function humanCheck(string $ip, array $body)
+    {
+        $keys = HumanCheck::keys();
+        if ($keys === null || HumanCheck::passValid((string) ($body['pass'] ?? ''), $ip)) {
+            return [];
+        }
+        $token = (string) ($body['turnstile'] ?? '');
+        if ($token !== '' && HumanCheck::verifyToken($token, $ip, $keys['secret'])) {
+            return ['pass' => HumanCheck::issuePass($ip)];
         }
 
-        $response = new \WP_REST_Response($answer, 200);
+        return self::error('Mohon selesaikan verifikasi singkat sebelum melanjutkan.', 403, [
+            'challenge' => 'turnstile',
+            'sitekey'   => $keys['site'],
+        ]);
+    }
+
+    private static function ok(array $data): \WP_REST_Response
+    {
+        $response = new \WP_REST_Response($data, 200);
         $response->header('Cache-Control', 'no-store');
 
         return $response;
     }
 
-    private static function error(string $message, int $status): \WP_REST_Response
+    private static function error(string $message, int $status, array $extra = []): \WP_REST_Response
     {
-        $response = new \WP_REST_Response(['error' => $message], $status);
+        $response = new \WP_REST_Response(['error' => $message] + $extra, $status);
         $response->header('Cache-Control', 'no-store');
 
         return $response;
@@ -85,20 +174,5 @@ class RestController
         $host   = (string) wp_parse_url($source, PHP_URL_HOST);
 
         return $host !== '' && strcasecmp($host, (string) wp_parse_url(home_url(), PHP_URL_HOST)) === 0;
-    }
-
-    private static function withinRateLimit(): bool
-    {
-        $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0');
-        foreach ([['m', self::PER_MINUTE, MINUTE_IN_SECONDS, gmdate('YmdHi')], ['d', self::PER_DAY, DAY_IN_SECONDS, gmdate('Ymd')]] as [$kind, $limit, $ttl, $bucket]) {
-            $key   = 'fds_chat_rl_' . $kind . '_' . md5($ip . '|' . $bucket);
-            $count = (int) get_transient($key);
-            if ($count >= $limit) {
-                return false;
-            }
-            set_transient($key, $count + 1, $ttl);
-        }
-
-        return true;
     }
 }

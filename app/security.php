@@ -145,17 +145,9 @@ add_action('template_redirect', function (): void {
 
 // 5. HELPER ANTI-SPOOFING IP RESOLUTION (BURP SUITE SHIELD)
 // Mengutamakan REMOTE_ADDR agar attacker tidak bisa bypass rate limit via header X-Forwarded-For palsu
+// CF-Connecting-IP hanya dipercaya bila REMOTE_ADDR memang server Cloudflare (lihat App\Support\ClientIp).
 function fds_get_client_ip(): string {
-    // Gunakan REMOTE_ADDR sebagai nilai paling terpercaya dari socket webserver
-    $ip = $_SERVER['REMOTE_ADDR'] ?? '';
-
-    // Jika berjalan di balik Cloudflare terverifikasi
-    if (!empty($_SERVER['HTTP_CF_CONNECTING_IP']) && filter_var($_SERVER['HTTP_CF_CONNECTING_IP'], FILTER_VALIDATE_IP)) {
-        $ip = $_SERVER['HTTP_CF_CONNECTING_IP'];
-    }
-
-    $clean_ip = filter_var($ip, FILTER_VALIDATE_IP);
-    return $clean_ip !== false ? $clean_ip : '127.0.0.1';
+    return \App\Support\ClientIp::resolve();
 }
 
 // 6. HELPER ANTI-CSV FORMULA INJECTION (OWASP A03/A08:2021)

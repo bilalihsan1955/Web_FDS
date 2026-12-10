@@ -75,8 +75,8 @@ class OllamaClient
         $data = json_decode((string) wp_remote_retrieve_body($response), true);
 
         return array_values(array_filter(array_map(
-            static fn ($m) => is_array($m) ? (string) ($m['name'] ?? '') : '',
-            (array) ($data['models'] ?? [])
+            static fn($m) => is_array($m) ? (string) ($m['name'] ?? '') : '',
+            (array) ($data['models'] ?? []),
         )));
     }
 

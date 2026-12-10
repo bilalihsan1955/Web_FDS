@@ -150,7 +150,9 @@ fds-theme/
 │   ├── helpers.php                 # fds_clean_string, fds_deep_decode, fds_scrub_legacy_text, fds_get_published_drones, pagination, image sizing
 │   ├── Drone/                      # MegaMenu (navbar/mobile/footer product data), HomepageLineup (#produk rows & tabs)
 │   ├── Layanan/Context.php         # Memoized current Layanan context (hub/sektor/kategori)
-│   ├── Chatbot/                    # AI chatbot: Settings, OllamaClient, Assistant (llms.txt knowledge + Rule 13 guardrails), RestController (/wp-json/fds/v1/chat), AdminPage
+│   ├── Chatbot/                    # AI chatbot: Settings, OllamaClient, Assistant (Rule 13 guardrails), Knowledge (relevant llms.txt slices), RestController (/wp-json/fds/v1/chat),
+│   │                               #   Slots (MySQL GET_LOCK concurrency cap), RateLimiter, HumanCheck (Turnstile on surge), QuickAnswers, AnswerCache, AdminPage
+│   ├── Support/ClientIp.php        # Spoof-proof client IP (CF-Connecting-IP only from Cloudflare ranges) behind fds_get_client_ip()
 │   ├── View/Composers/             # LayoutHead, Navigation, Footer (layouts.app) · FrontPage, HomeContact (front-page) · Post, Comments
 │   ├── View/InlinePartials.php     # @inline('view') compile-time partials + auto-recompile manifest
 │   ├── security.php                # OWASP headers, staging noindex guard, LiteSpeed AJAX no-cache

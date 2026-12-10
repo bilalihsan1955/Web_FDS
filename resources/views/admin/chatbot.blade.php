@@ -63,6 +63,20 @@
         <th scope="row"><label for="fds-chatbot-temp">Kreativitas (temperature)</label></th>
         <td><input id="fds-chatbot-temp" type="number" min="0" max="1.5" step="0.1" name="fds_chatbot[temperature]" value="{{ $settings['temperature'] }}"> <span class="description">0,2–0,4 disarankan agar jawaban tetap faktual.</span></td>
       </tr>
+      <tr>
+        <th scope="row"><label for="fds-chatbot-slots">Diproses bersamaan</label></th>
+        <td>
+          <input id="fds-chatbot-slots" type="number" min="1" max="8" step="1" name="fds_chatbot[max_concurrent]" value="{{ $settings['max_concurrent'] }}"> pertanyaan
+          <p class="description">Pertanyaan lain diminta menunggu beberapa detik, supaya website tidak ikut lambat. Server tanpa GPU: 1. Naikkan hanya bila server model punya GPU dan OLLAMA_NUM_PARALLEL lebih dari 1.</p>
+        </td>
+      </tr>
+      <tr>
+        <th scope="row"><label for="fds-chatbot-cache">Simpan jawaban</label></th>
+        <td>
+          <input id="fds-chatbot-cache" type="number" min="0" max="720" step="1" name="fds_chatbot[cache_hours]" value="{{ $settings['cache_hours'] }}"> jam
+          <p class="description">Pertanyaan pembuka yang sama dijawab seketika dari cache. 0 = nonaktif. Cache otomatis diperbarui saat data drone, kontak, atau pengaturan ini berubah.</p>
+        </td>
+      </tr>
     </table>
     @php(submit_button('Simpan Pengaturan'))
   </form>

@@ -5,6 +5,46 @@
 ---
 
 ## [Unreleased] — branch `feature/chatbot-ollama`
+### Ketahanan Chatbot: Batas Antrean, Kuota per IP, Turnstile saat Lonjakan, Cache & Konteks Relevan
+- **Batas antrean model ([`Slots`](app/Chatbot/Slots.php)):**
+  - Semaphore lintas proses PHP memakai kunci bernama MySQL (`GET_LOCK`). Kunci ini atomik dan otomatis lepas bila proses berhenti (butuh MySQL ≥ 5.7 / MariaDB ≥ 10.0.2).
+  - Default 1 pertanyaan diproses bersamaan, bisa diatur 1–8 di WP Admin. Pertanyaan lain langsung dijawab `503 busy` + `Retry-After`, bukan menunggu, sehingga paling banyak satu proses PHP tertahan oleh AI dan halaman lain tetap dilayani.
+  - Batas tunggu model dipangkas dari 120 ke 60 detik (`Settings::REQUEST_TIMEOUT`).
+  - Ollama ditambah `OLLAMA_MAX_QUEUE=8`.
+- **Kuota & IP ([`RateLimiter`](app/Chatbot/RateLimiter.php), [`App\Support\ClientIp`](app/Support/ClientIp.php)):**
+  - Kuota 10/menit dan 120/hari kini dihitung atomik di bawah kunci MySQL.
+  - IPv6 dikelompokkan per blok /64.
+  - Permintaan yang ditolak karena antrean penuh tidak memakan kuota.
+  - `fds_get_client_ip()` kini hanya memercayai `CF-Connecting-IP` bila koneksi berasal dari rentang IP resmi Cloudflare (filter `fds_trusted_proxy_ranges`). Sebelumnya header palsu bisa dipakai menembus rate limit chatbot, formulir inquiry, brosur, dan komentar.
+- **Verifikasi manusia saat lonjakan ([`HumanCheck`](app/Chatbot/HumanCheck.php)):**
+  - Bila total permintaan chat melebihi 60/menit (filter `fds_chatbot_surge_per_minute`) dan kunci Turnstile formulir kontak sudah diisi, endpoint meminta token Cloudflare Turnstile.
+  - Setelah lolos, pengunjung mendapat tiket HMAC terikat IP yang berlaku 30 menit.
+  - Tanpa kunci Turnstile, hanya kuota dan batas antrean yang berlaku.
+- **Jawaban tanpa memanggil model:**
+  - [`QuickAnswers`](app/Chatbot/QuickAnswers.php) menjawab seketika sapaan, terima kasih, harga/penawaran (plus tautan spesifikasi bila model disebut), kontak, dan alamat. Pesan yang juga menanyakan spesifikasi atau perbandingan tetap dijawab model.
+  - [`AnswerCache`](app/Chatbot/AnswerCache.php) menyimpan jawaban pertanyaan pembuka selama 72 jam (bisa diatur 0–720 jam). Kuncinya memuat sidik jari aturan, kontak, `/llms.txt`, dan pengaturan model, jadi otomatis basi saat data berubah.
+- **Konteks relevan ([`Knowledge`](app/Chatbot/Knowledge.php)):**
+  - Hanya bagian `/llms.txt` yang relevan yang dikirim ke model. Pemilihannya berdasarkan kata kunci plus sinonim bidang (sawah → FERTO, tambang → pertambangan, dan seterusnya), dengan batas 5.000 karakter. "Fakta Entitas" selalu ikut.
+  - Prompt kini 1.040–2.130 token, sebelumnya ±3.080.
+  - Aturan prompt ditambah larangan mengubah atau membocorkan aturan (anti prompt-injection).
+- **Widget:**
+  - Saat antrean penuh, widget menampilkan "Asisten sedang ramai, menunggu giliran..." dan mencoba lagi otomatis (3–15 detik, total ±55 detik).
+  - Turnstile dimuat lazy hanya saat diminta server; tiket disimpan di `sessionStorage`.
+  - Pesan gagal kini berisi tautan WhatsApp dan formulir.
+- **Hasil uji di fds.local:**
+  - Waktu respons:
+    - Jawaban instan 0,06–0,18 detik.
+    - Cache 0,15 detik (sebelumnya 27 detik untuk pertanyaan yang sama).
+    - Jawaban model 15–19 detik.
+  - Proses prompt untuk 8 pertanyaan realistis, sudah memperhitungkan cache awalan prompt Ollama: total 72,7 → 50,9 detik (−30%). Pertanyaan spesifik 2,5–6 detik (sebelumnya 9 detik); pertanyaan luas 10–11 detik.
+  - 3 chat serentak: satu diproses, satu langsung mendapat `503 busy`, satu diproses setelahnya; widget di browser menampilkan status menunggu lalu jawaban.
+  - Keamanan:
+    - Tanpa Origin 403, Origin asing 403, format salah 400.
+    - 12 permintaan dengan `CF-Connecting-IP` palsu berbeda tetap kena 429 di permintaan ke-11.
+    - Mode lonjakan diuji dengan kunci uji resmi Cloudflare lewat mu-plugin sementara (sudah dihapus): tantangan muncul, token valid memberi tiket, tiket palsu ditolak. Di browser, Turnstile tampil di panel lalu tiketnya dipakai ulang tanpa verifikasi kedua.
+  - Catatan lingkungan: Local di Windows hanya menjalankan 2 proses `php-cgi`, dan nginx membagi permintaan ke keduanya bergiliran. Selama AI menjawab, sebagian permintaan halaman lokal tetap menunggu proses yang sibuk. Di hosting (LiteSpeed/PHP-FPM), proses lain melayani halaman.
+- **Verifikasi:** PHPStan 0 error, Pint, ESLint bersih, `check:size` OK.
+
 ### Chatbot AI Lokal (Ollama di Docker: Qwen3.5 4B & DeepSeek-R1 8B) — Nonaktif di Produksi, Otomatis Aktif di Lingkungan Lokal
 - **Server model ([`docker/ollama/compose.yaml`](docker/ollama/compose.yaml)):**
   - `ollama/ollama:0.40.21` dengan port hanya di `127.0.0.1:11434`, karena API Ollama tanpa autentikasi.
@@ -27,7 +67,7 @@
 - **Hasil uji model (CPU Ryzen AI 7 350, tanpa GPU):**
   - **Qwen3.5 4B (disarankan):**
     - Kecepatan sekitar 17 token/detik. Waktu jawaban 8–25 detik, dan sekitar 40 detik untuk pertanyaan pertama setelah model dimuat.
-    - Konteks `/llms.txt` (±2.700 token) diproses ulang di setiap pertanyaan (±9 detik), karena arsitektur hibrida Qwen3.5 tidak mendukung cache prompt di Ollama 0.40.21.
+    - Konteks `/llms.txt` (±2.700 token) memakan ±9 detik per pertanyaan. Arsitektur hibrida Qwen3.5 hanya memakai ulang sebagian cache awalan prompt di Ollama 0.40.21; tanpa cache itu ±26 detik (diukur ulang di rilis ketahanan di atas).
     - Jawaban sesuai data situs: harga diarahkan ke sales, TKDN hanya FERTO, DELFRO 3–10 kg.
   - **DeepSeek-R1 8B (tidak disarankan untuk chatbot publik):**
     - Kecepatan sekitar 8,5 token/detik, 46–114 detik per jawaban.

@@ -4,8 +4,80 @@
  * Riwayat disimpan di sessionStorage; teks jawaban selalu dirender sebagai teks (bukan HTML).
  */
 const STORAGE_KEY = 'fds_chatbot_v1';
+const PASS_KEY = 'fds_chatbot_pass';
 const MAX_TURNS = 12;
 const LINK_RE = /(https?:\/\/[^\s)]+)/g;
+// Saat server menjawab "sedang ramai" (503 busy), coba lagi setelah jeda ini (total ±55 detik).
+const RETRY_DELAYS = [3000, 5000, 8000, 10000, 12000, 15000];
+const TURNSTILE_SRC = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+
+const wait = (ms) => new Promise((resolve) => { window.setTimeout(resolve, ms); });
+
+function readPass() {
+  try {
+    return window.sessionStorage.getItem(PASS_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+function savePass(pass) {
+  try {
+    window.sessionStorage.setItem(PASS_KEY, pass);
+  } catch { /* sessionStorage terblokir — verifikasi diminta lagi saat lonjakan berikutnya */ }
+}
+
+async function postChat(endpoint, body) {
+  const res = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  // Buang BOM di awal respons (file PHP ber-BOM di server bisa membuat JSON.parse gagal).
+  const data = await res.text()
+    .then((raw) => JSON.parse(raw.replace(/^\uFEFF+/, '') || '{}'))
+    .catch(() => ({}));
+  return { ok: res.ok, data };
+}
+
+let turnstileScript;
+function loadTurnstile() {
+  turnstileScript ??= new Promise((resolve, reject) => {
+    if (window.turnstile) {
+      resolve(window.turnstile);
+      return;
+    }
+    const s = document.createElement('script');
+    s.src = TURNSTILE_SRC;
+    s.async = true;
+    s.onload = () => resolve(window.turnstile);
+    s.onerror = reject;
+    document.head.appendChild(s);
+  });
+  return turnstileScript;
+}
+
+/** Verifikasi Cloudflare Turnstile di dalam panel chat; hanya diminta server saat lalu lintas melonjak. */
+async function solveTurnstile(sitekey, log) {
+  const turnstile = await loadTurnstile();
+  const box = document.createElement('div');
+  box.className = 'flex justify-start';
+  log.appendChild(box);
+  log.scrollTop = log.scrollHeight;
+  try {
+    return await new Promise((resolve, reject) => {
+      turnstile.render(box, {
+        sitekey,
+        language: 'id',
+        callback: resolve,
+        'error-callback': () => reject(new Error('turnstile')),
+        'expired-callback': () => reject(new Error('turnstile')),
+      });
+    });
+  } finally {
+    box.remove();
+  }
+}
 
 function loadHistory() {
   try {
@@ -123,6 +195,33 @@ export function initChatbot(root) {
   };
   input.addEventListener('input', autoGrow);
 
+  /**
+   * Kirim percakapan; tangani antrean penuh (coba lagi dengan jeda) dan verifikasi saat lonjakan.
+   * @returns {Promise<{ok: boolean, text: string, model?: string, source?: string}>}
+   */
+  const ask = async (messages, setStatus) => {
+    let turnstile = '';
+    for (let attempt = 0; ; attempt += 1) {
+      const { ok, data } = await postChat(endpoint, { messages, pass: readPass(), turnstile });
+      turnstile = '';
+      if (data.pass) savePass(data.pass);
+      if (ok && data.reply) return { ok, text: data.reply, model: data.model || '', source: data.source || '' };
+
+      if (data.challenge === 'turnstile' && data.sitekey && attempt < RETRY_DELAYS.length) {
+        setStatus('Verifikasi singkat dulu, ya.');
+        turnstile = await solveTurnstile(data.sitekey, log).catch(() => '');
+        if (!turnstile) return { ok: false, text: data.error };
+        setStatus('Sedang mengetik...');
+      } else if (data.busy && attempt < RETRY_DELAYS.length) {
+        setStatus('Asisten sedang ramai, menunggu giliran...');
+        await wait(Math.max(RETRY_DELAYS[attempt], (data.retry_after || 0) * 1000));
+        setStatus('Sedang mengetik...');
+      } else {
+        return { ok: false, text: data.error };
+      }
+    }
+  };
+
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const question = input.value.trim();
@@ -136,29 +235,22 @@ export function initChatbot(root) {
     bubble(log, 'user', question);
     const typing = bubble(log, 'assistant', 'Sedang mengetik...');
     typing.firstChild.classList.add('text-[#86868b]', 'italic');
+    const setStatus = (text) => { typing.firstChild.textContent = text; };
 
     let reply;
     try {
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: history.slice(-MAX_TURNS) }),
-      });
-      // Buang BOM di awal respons (file PHP ber-BOM di server bisa membuat JSON.parse gagal).
-      const data = await res.text()
-        .then((raw) => JSON.parse(raw.replace(/^\uFEFF+/, '') || '{}'))
-        .catch(() => ({}));
-      reply = res.ok ? data.reply : data.error;
-      if (res.ok && reply) {
-        history.push({ role: 'assistant', content: reply });
-        saveHistory(history);
-        window.fdsTrackEvent?.('chatbot_message', { model: data.model || '' });
-      } else {
-        history.pop();
-      }
+      reply = await ask(history.slice(-MAX_TURNS), setStatus);
     } catch {
+      reply = null;
+    }
+    if (reply?.ok) {
+      history.push({ role: 'assistant', content: reply.text });
+      saveHistory(history);
+      window.fdsTrackEvent?.('chatbot_message', { model: reply.model, source: reply.source });
+    } else {
       history.pop();
     }
+    reply = reply?.text;
 
     typing.remove();
     bubble(log, 'assistant', reply || 'Maaf, asisten sedang tidak dapat dihubungi. Silakan hubungi tim kami lewat halaman Kontak.');

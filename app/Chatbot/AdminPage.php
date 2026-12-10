@@ -21,7 +21,7 @@ class AdminPage
                 'Chatbot AI',
                 self::CAPABILITY,
                 self::SLUG,
-                [self::class, 'render']
+                [self::class, 'render'],
             );
         });
         add_action('admin_post_fds_chatbot_save', [self::class, 'save']);
