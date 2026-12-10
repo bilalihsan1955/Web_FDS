@@ -151,7 +151,8 @@ fds-theme/
 │   ├── Drone/                      # MegaMenu (navbar/mobile/footer product data), HomepageLineup (#produk rows & tabs)
 │   ├── Layanan/Context.php         # Memoized current Layanan context (hub/sektor/kategori)
 │   ├── Chatbot/                    # AI chatbot: Settings, OllamaClient, Assistant (Rule 13 guardrails), Knowledge (relevant llms.txt slices), RestController (/wp-json/fds/v1/chat),
-│   │                               #   Slots (MySQL GET_LOCK concurrency cap), RateLimiter, HumanCheck (Turnstile on surge), QuickAnswers, AnswerCache, AdminPage
+│   │                               #   Slots (MySQL GET_LOCK concurrency cap), RateLimiter, HumanCheck (Turnstile on surge), QuickAnswers, AnswerCache, AdminPage,
+│   │                               #   Products (catalog + full spec sheets from llms-full.txt), Actions (product/quote/WhatsApp buttons), ReplyFormatter (safe markdown, no raw URLs/phones)
 │   ├── Support/ClientIp.php        # Spoof-proof client IP (CF-Connecting-IP only from Cloudflare ranges) behind fds_get_client_ip()
 │   ├── View/Composers/             # LayoutHead, Navigation, Footer (layouts.app) · FrontPage, HomeContact (front-page) · Post, Comments
 │   ├── View/InlinePartials.php     # @inline('view') compile-time partials + auto-recompile manifest

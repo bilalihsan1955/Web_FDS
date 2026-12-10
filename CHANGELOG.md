@@ -5,6 +5,39 @@
 ---
 
 ## [Unreleased] — branch `feature/chatbot-ollama`
+### Chatbot Konsultatif: Tanya Kebutuhan, Rekomendasi, Spesifikasi Lengkap & Tombol Kontak
+- **Gaya menjawab ([`Assistant`](app/Chatbot/Assistant.php), `PROMPT_VERSION` 4):**
+  - Pertanyaan umum ("drone apa saja yang dijual") dijawab dengan ringkasan tiap kelompok produk beserta spesifikasi kuncinya, lalu asisten menanyakan kebutuhan: jenis pekerjaan, luas area per hari, dan komoditas atau objek.
+  - Setelah kebutuhan disebut, asisten merekomendasikan 1–2 model beserta alasan dari spesifikasi.
+  - Jawaban berbentuk poin `- **Label:** isi` (maks. 8 poin) dan diakhiri satu pertanyaan lanjutan.
+  - Panjang jawaban default naik dari 400 ke 600 token.
+- **Spesifikasi lengkap ([`Products`](app/Chatbot/Products.php)):**
+  - Model yang disebut pengguna dikenali dari nama ("ferto 15", "multi purpose") atau kapasitas tangki ("22 liter"), lalu lembar spesifikasinya ikut dikirim ke model (maks. 2 model, ±1.300 karakter per model). Untuk pertanyaan lanjutan tanpa nama model ("berapa lama terbangnya?"), dipakai model yang disebut di jawaban sebelumnya.
+  - Sumber lembar spesifikasi adalah `/llms-full.txt`, sama dengan halaman detail drone: payload, durasi terbang, baterai, produktivitas, kecepatan, ketahanan lingkungan, navigasi, GCS, sertifikasi, dan use case.
+  - Asisten tidak lagi menyuruh menghubungi sales untuk data yang sebenarnya sudah ada di halaman detail.
+- **Tombol, bukan URL atau nomor mentah ([`Actions`](app/Chatbot/Actions.php), [`ReplyFormatter`](app/Chatbot/ReplyFormatter.php)):**
+  - Setiap jawaban membawa `actions` yang ditampilkan widget sebagai tombol di bawah jawaban: produk yang dibahas ("Lihat FERTO 15L", atau "Lihat Katalog Drone" bila lebih dari 2), "Minta Penawaran", "WhatsApp Sales" (membuka WhatsApp di tab baru), dan "Kirim Email" bila pengguna menanyakan email.
+  - Tombol kontak muncul bila 1–2 model spesifik dibahas atau direkomendasikan, bila pertanyaan bernada beli/kontak, bila jawaban mengarahkan ke tim sales, atau bila asisten gagal menjawab.
+  - Kalimat model yang masih memuat URL, nomor telepon, atau email diganti satu ajakan ke tombol. Poin `*`/`•`/`-` yang menempel di tengah kalimat, judul `#`, dan sisa `*:` dirapikan.
+  - Pertanyaan/ajakan penutup yang menempel di poin terakhir dipindah ke paragraf sendiri. Nama model dikembalikan ke penulisan resmi ("Deltav" → DELTAV).
+  - Aturan prompt melarang menghitung jumlah unit, siklus, baterai, atau biaya (hanya perkiraan jam operasional = luas ÷ produktivitas per jam), dan sertifikasi hanya disebut untuk model yang memilikinya.
+  - [`QuickAnswers`](app/Chatbot/QuickAnswers.php) ditulis ulang tanpa URL mentah. Jawaban harga kini juga menanyakan kebutuhan.
+- **Widget ([`chatbot-render.js`](resources/js/modules/chatbot-render.js)):**
+  - Paragraf, daftar `-`/`1.`, dan **tebal** dirender aman lewat `createElement`/`textContent` (tanpa `innerHTML`).
+  - Tombol aksi memakai teal `#0f808a` dan panah diagonal situs (Rule 14). Hanya tautan ke situs ini, WhatsApp, dan `mailto:` (khusus tombol) yang diizinkan.
+  - Tombol ikut tersimpan di riwayat percakapan. Saat server tak terjangkau sama sekali, tombol kontak cadangan diambil dari `data-actions`.
+  - Event GA4 baru `chatbot_action`; klik WhatsApp juga tercatat `click_whatsapp` lewat pelacak global.
+- **Perbaikan format:** `fds_scrub_legacy_text()` meringkas spasi berurutan termasuk `
+
+`, sehingga baris kosong antarparagraf hilang dan poin pertama atau pertanyaan penutup menempel ke kalimat sebelumnya (penyebab "… kami: - **Label**" dan `*:` di jawaban lama). Jawaban chatbot kini disaring per baris.
+- **Hasil uji di fds.local (Qwen3.5 4B):**
+  - "spek drone apa saja yang di jual": ringkasan 4 kelompok produk + spesifikasi kunci, ditutup pertanyaan kebutuhan; tombol "Lihat Katalog Drone".
+  - Lanjutan "semprot sawah padi 40 ha/hari": rekomendasi FERTO 22L dan FERTO 30 dengan perkiraan jam operasional yang benar (40 ÷ 15 Ha/jam ≈ 2,7 jam); tombol 2 produk + Minta Penawaran + WhatsApp Sales (tab baru, `noopener`).
+  - "spesifikasi lengkap ferto 15L": 8 poin dari lembar spesifikasi halaman detail. "dimensi dan berat ferto 22": diarahkan ke tim sales karena datanya belum dicantumkan.
+  - Lanjutan "berapa lama terbangnya" setelah rekomendasi DELTAV: memakai lembar spesifikasi DELTAV dari jawaban sebelumnya.
+  - Jawaban instan (harga, kontak, alamat) tetap 0,1–0,2 detik dan kini membawa tombol; jawaban model 25–37 detik di laptop lokal.
+  - Batas 4B yang masih terlihat: sesekali menyebut "bahan bakar" atau menambah kalimat umum di luar data. Fakta spesifikasi dan sertifikasi sesuai sumber.
+
 ### Ketahanan Chatbot: Batas Antrean, Kuota per IP, Turnstile saat Lonjakan, Cache & Konteks Relevan
 - **Batas antrean model ([`Slots`](app/Chatbot/Slots.php)):**
   - Semaphore lintas proses PHP memakai kunci bernama MySQL (`GET_LOCK`). Kunci ini atomik dan otomatis lepas bila proses berhenti (butuh MySQL ≥ 5.7 / MariaDB ≥ 10.0.2).

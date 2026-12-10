@@ -4,7 +4,7 @@
     "src": "editor.deps.json"
   },
   "resources/css/app.css": {
-    "file": "assets/app-DUAb-6jV.css",
+    "file": "assets/app-Ds7piOTO.css",
     "name": "app",
     "names": [
       "app.css"
@@ -19,7 +19,7 @@
     ]
   },
   "resources/css/editor.css": {
-    "file": "assets/editor-DoheYPzr.css",
+    "file": "assets/editor-D9WVTWDv.css",
     "name": "editor",
     "names": [
       "editor.css"
@@ -44,7 +44,7 @@
     "src": "resources/fonts/plus-jakarta-sans-latin.woff2"
   },
   "resources/js/app.js": {
-    "file": "assets/app-B0TTkhng.js",
+    "file": "assets/app-DmyM_4AT.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
@@ -62,7 +62,7 @@
     "isEntry": true
   },
   "resources/js/modules/chatbot.js": {
-    "file": "assets/chatbot-BXAu_FND.js",
+    "file": "assets/chatbot-BW7qrhzl.js",
     "name": "chatbot",
     "src": "resources/js/modules/chatbot.js",
     "isDynamicEntry": true

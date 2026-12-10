@@ -79,37 +79,6 @@ class Knowledge
     }
 
     /**
-     * Satu produk katalog yang jelas disebut di pertanyaan (mis. "harga ferto 15"), atau null.
-     *
-     * @return array{name: string, url: string}|null
-     */
-    public static function productLink(string $query): ?array
-    {
-        $terms = self::terms($query, false);
-        $best  = null;
-        $top   = 0;
-        $tie   = false;
-        foreach (self::parse(self::source())['sections'] as $section) {
-            if (!str_starts_with(mb_strtolower($section['title']), 'katalog armada')) {
-                continue;
-            }
-            foreach ($section['items'] as $item) {
-                if (!preg_match('/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/u', $item, $m)) {
-                    continue;
-                }
-                $score = self::overlap($terms, self::tokens($m[1]));
-                if ($score > $top) {
-                    [$best, $top, $tie] = [['name' => $m[1], 'url' => $m[2]], $score, false];
-                } elseif ($score > 0 && $score === $top) {
-                    $tie = true;
-                }
-            }
-        }
-
-        return $tie ? null : $best;
-    }
-
-    /**
      * @param array<int, array{title: string, notes: string[], items: string[]}> $sections
      * @param string[] $terms
      * @param string[] $only Judul bagian (awalan) yang dipaksa ikut seluruhnya.
@@ -181,7 +150,7 @@ class Knowledge
     }
 
     /** @return string[] */
-    private static function terms(string $query, bool $expand = true): array
+    private static function terms(string $query): array
     {
         $stop  = array_flip(explode(' ', self::STOPWORDS));
         $terms = [];
@@ -191,11 +160,9 @@ class Knowledge
                 $terms[$token] = true;
             }
         }
-        if ($expand) {
-            foreach (self::TOPICS as $extra => $triggers) {
-                if (self::overlap(explode(' ', $triggers), $terms) > 0) {
-                    $terms += array_fill_keys(explode(' ', $extra), true);
-                }
+        foreach (self::TOPICS as $extra => $triggers) {
+            if (self::overlap(explode(' ', $triggers), $terms) > 0) {
+                $terms += array_fill_keys(explode(' ', $extra), true);
             }
         }
 

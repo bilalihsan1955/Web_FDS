@@ -31,7 +31,7 @@ class Settings
             'ollama_url'  => 'http://127.0.0.1:11434',
             'model'       => 'qwen3.5:4b',
             'welcome'     => 'Halo, saya asisten virtual Full Drone Solutions. Silakan tanya soal drone FERTO, DELTAV, DELFRO, layanan pemetaan, atau pelatihan pilot.',
-            'max_tokens'  => 400,
+            'max_tokens'  => 600,
             'temperature' => 0.3,
             // Pertanyaan yang diproses model bersamaan; sisanya diminta menunggu (lihat Slots).
             // Server CPU (OLLAMA_NUM_PARALLEL=1) hanya menjawab satu per satu, jadi 1 slot cukup

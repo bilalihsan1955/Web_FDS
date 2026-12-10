@@ -5,7 +5,8 @@ namespace App\Chatbot;
 /**
  * Jawaban instan tanpa model untuk pesan singkat yang jawabannya selalu sama: sapaan, terima kasih,
  * harga/penawaran, kontak, dan alamat. Pesan yang juga menanyakan spesifikasi atau perbandingan
- * tetap dijawab model supaya tidak ada bagian pertanyaan yang terlewat.
+ * tetap dijawab model supaya tidak ada bagian pertanyaan yang terlewat. Tautan dan nomor kontak
+ * tampil sebagai tombol (Actions), bukan teks.
  */
 class QuickAnswers
 {
@@ -19,7 +20,10 @@ class QuickAnswers
     private const ADDRESS  = '/\b(?:alamat\w*|kantor\w*|workshop|showroom)\b|\blokasi(?:nya)? (?:fds|kantor|perusahaan|kalian|anda|full drone|workshop)\b/u';
     private const CONTACT  = '/\b(?:kontak|hubungi|menghubungi|nomor|telepon|telpon|whatsapp|wa|email|surel|cs|sales|marketing)\b/u';
 
-    public static function match(string $question): ?string
+    /**
+     * @return array{reply: string, contact: bool}|null
+     */
+    public static function match(string $question): ?array
     {
         $q     = AnswerCache::normalize($question);
         $words = $q === '' ? 0 : substr_count($q, ' ') + 1;
@@ -27,52 +31,43 @@ class QuickAnswers
             return null;
         }
 
-        $c = self::contact();
+        $c = Actions::contact();
         if (preg_match(self::GREETING, $q)) {
-            return 'Halo, terima kasih sudah menghubungi Full Drone Solutions. Silakan tanyakan soal drone FERTO, DELTAV, MULTIPURPOSE, DELFRO, jasa pemetaan, atau pelatihan pilot.';
+            return self::answer('Halo, terima kasih sudah menghubungi Full Drone Solutions. Ada yang bisa kami bantu? Misalnya mencari drone untuk penyemprotan lahan, pemetaan, inspeksi aset, atau pengiriman kargo.');
         }
         if (preg_match(self::THANKS, $q)) {
-            return "Sama-sama. Bila ada pertanyaan lain, silakan tulis di sini atau hubungi tim kami lewat WhatsApp {$c['wa']}.";
+            return self::answer('Sama-sama. Bila ada pertanyaan lain soal drone atau layanan kami, silakan tulis di sini.');
         }
         if (preg_match(self::DETAIL, $q)) {
             return null;
         }
         if (preg_match(self::PRICE, $q)) {
-            $product = Knowledge::productLink($q);
-            $specs   = $product ? " Spesifikasi {$product['name']} bisa dilihat di {$product['url']}." : '';
-
-            return 'Harga unit dan jasa disesuaikan dengan konfigurasi, jumlah unit, paket pelatihan, dan kebutuhan proyek, jadi belum kami cantumkan di situs.'
-                . "{$specs} Untuk penawaran resmi, termasuk pengadaan lewat e-Katalog LKPP, silakan isi formulir {$c['form']} atau hubungi tim sales lewat WhatsApp {$c['wa']} ({$c['phone']}).";
+            return self::answer(
+                'Harga unit dan jasa disesuaikan dengan konfigurasi, jumlah unit, paket pelatihan, dan kebutuhan proyek, jadi tidak kami cantumkan di situs. '
+                . 'Tim sales kami akan menyiapkan penawaran resmi, termasuk untuk pengadaan lewat e-Katalog LKPP.' . "\n\n"
+                . 'Supaya rekomendasinya tepat, boleh ceritakan kebutuhan Anda: jenis pekerjaan (penyemprotan, pemetaan, inspeksi, atau kargo) dan perkiraan luas area per hari?',
+                true,
+            );
         }
         if (preg_match(self::ADDRESS, $q)) {
-            return "Kantor dan workshop Full Drone Solutions berada di {$c['address']}. Sebelum berkunjung, silakan buat janji lewat WhatsApp {$c['wa']} ({$c['phone']}).";
+            return self::answer("Kantor dan workshop Full Drone Solutions berada di {$c['address']}.\n\nSebelum berkunjung, silakan buat janji dengan tim kami lewat tombol WhatsApp di bawah.", true);
         }
         if (preg_match(self::CONTACT, $q)) {
-            return "Tim Full Drone Solutions bisa dihubungi lewat WhatsApp {$c['wa']} ({$c['phone']}), email {$c['email']}, atau formulir {$c['form']}.";
+            return self::answer("Tim Full Drone Solutions bisa dihubungi lewat:\n- **WhatsApp:** {$c['phone']}\n- **Email:** {$c['email']}\n\nAnda juga bisa langsung menekan tombol di bawah.", true);
         }
 
         return null;
     }
 
-    /** Pesan cadangan saat asisten tidak bisa menjawab, lengkap dengan jalur kontak. */
+    /** Pesan cadangan saat asisten tidak bisa menjawab; widget menampilkan tombol kontak di bawahnya. */
     public static function fallback(string $reason): string
     {
-        $c = self::contact();
-
-        return "{$reason} Silakan coba lagi sebentar lagi, atau hubungi tim kami lewat WhatsApp {$c['wa']} ({$c['phone']}) atau formulir {$c['form']}.";
+        return "{$reason} Silakan coba lagi sebentar lagi, atau hubungi tim kami lewat tombol di bawah.";
     }
 
-    /** @return array{form: string, wa: string, phone: string, email: string, address: string} */
-    private static function contact(): array
+    /** @return array{reply: string, contact: bool} */
+    private static function answer(string $reply, bool $contact = false): array
     {
-        $contact = \App\fds_get_global_contact();
-
-        return [
-            'form'    => home_url('/kontak/#hubungi-form'),
-            'wa'      => (string) ($contact['wa_link'] ?? 'https://wa.me/628112748882'),
-            'phone'   => (string) ($contact['phone'] ?? '+62 8112 748 882'),
-            'email'   => (string) ($contact['email'] ?? 'marketing@fulldronesolutions.com'),
-            'address' => (string) ($contact['address'] ?? ''),
-        ];
+        return ['reply' => $reply, 'contact' => $contact];
     }
 }

@@ -3,10 +3,11 @@
  * Dimuat lazy oleh app.js hanya bila elemen [data-fds-chatbot] dirender (chatbot aktif di WP Admin).
  * Riwayat disimpan di sessionStorage; teks jawaban selalu dirender sebagai teks (bukan HTML).
  */
+import { bubble } from './chatbot-render.js';
+
 const STORAGE_KEY = 'fds_chatbot_v1';
 const PASS_KEY = 'fds_chatbot_pass';
 const MAX_TURNS = 12;
-const LINK_RE = /(https?:\/\/[^\s)]+)/g;
 // Saat server menjawab "sedang ramai" (503 busy), coba lagi setelah jeda ini (total ±55 detik).
 const RETRY_DELAYS = [3000, 5000, 8000, 10000, 12000, 15000];
 const TURNSTILE_SRC = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
@@ -94,50 +95,6 @@ function saveHistory(history) {
   } catch { /* sessionStorage penuh/terblokir — riwayat hanya di memori */ }
 }
 
-/** Hanya tautan ke situs ini atau WhatsApp yang dijadikan link; selebihnya tetap teks. */
-function isSafeLink(url) {
-  try {
-    const { hostname, protocol } = new URL(url);
-    return protocol.startsWith('http') && (hostname === window.location.hostname || hostname === 'wa.me');
-  } catch {
-    return false;
-  }
-}
-
-function renderText(el, text) {
-  text.split(LINK_RE).forEach((part) => {
-    if (part.match(LINK_RE) && isSafeLink(part.replace(/[.,;:]+$/, ''))) {
-      const href = part.replace(/[.,;:]+$/, '');
-      const a = document.createElement('a');
-      a.href = href;
-      a.textContent = href.replace(/^https?:\/\//, '');
-      a.className = 'underline decoration-[#0f808a]/40 underline-offset-2 hover:decoration-[#0f808a] break-all';
-      if (new URL(href).hostname !== window.location.hostname) {
-        a.target = '_blank';
-        a.rel = 'noopener';
-      }
-      el.appendChild(a);
-      el.appendChild(document.createTextNode(part.slice(href.length)));
-    } else {
-      el.appendChild(document.createTextNode(part));
-    }
-  });
-}
-
-function bubble(log, role, text) {
-  const row = document.createElement('div');
-  row.className = role === 'user' ? 'flex justify-end' : 'flex justify-start';
-  const el = document.createElement('div');
-  el.className = role === 'user'
-    ? 'max-w-[85%] rounded-[1.25rem] rounded-br-md bg-[#0f808a] text-white px-4 py-2.5 text-[14px] leading-relaxed whitespace-pre-line'
-    : 'max-w-[88%] rounded-[1.25rem] rounded-bl-md bg-white text-[#1d1d1f] border border-black/[0.06] shadow-[0_1px_2px_rgba(0,0,0,0.04)] px-4 py-2.5 text-[14px] leading-relaxed whitespace-pre-line';
-  renderText(el, text);
-  row.appendChild(el);
-  log.appendChild(row);
-  log.scrollTop = log.scrollHeight;
-  return row;
-}
-
 export function initChatbot(root) {
   const panel = root.querySelector('#fds-chatbot-panel');
   const toggle = root.querySelector('[data-chatbot-toggle]');
@@ -148,6 +105,11 @@ export function initChatbot(root) {
   const endpoint = root.dataset.endpoint;
   let history = loadHistory();
   let busy = false;
+  // Tombol kontak cadangan bila server tak terjangkau sama sekali (data-actions dari Chatbot::widget()).
+  let contactActions = [];
+  try {
+    contactActions = JSON.parse(root.dataset.actions || '[]');
+  } catch { /* atribut rusak — tanpa tombol cadangan */ }
 
   // Di halaman Layanan, tombol naik agar tidak menutupi bilah CTA bawah versi seluler.
   if (document.getElementById('fds-mobile-sticky-cta')) root.classList.add('max-lg:bottom-24');
@@ -155,7 +117,7 @@ export function initChatbot(root) {
   const renderAll = () => {
     log.textContent = '';
     bubble(log, 'assistant', root.dataset.welcome || 'Halo, ada yang bisa kami bantu?');
-    history.forEach((m) => bubble(log, m.role, m.content));
+    history.forEach((m) => bubble(log, m.role, m.content, m.actions));
   };
 
   const setOpen = (open) => {
@@ -197,7 +159,7 @@ export function initChatbot(root) {
 
   /**
    * Kirim percakapan; tangani antrean penuh (coba lagi dengan jeda) dan verifikasi saat lonjakan.
-   * @returns {Promise<{ok: boolean, text: string, model?: string, source?: string}>}
+   * @returns {Promise<{ok: boolean, text: string, actions?: object[], model?: string, source?: string}>}
    */
   const ask = async (messages, setStatus) => {
     let turnstile = '';
@@ -205,19 +167,20 @@ export function initChatbot(root) {
       const { ok, data } = await postChat(endpoint, { messages, pass: readPass(), turnstile });
       turnstile = '';
       if (data.pass) savePass(data.pass);
-      if (ok && data.reply) return { ok, text: data.reply, model: data.model || '', source: data.source || '' };
+      const actions = Array.isArray(data.actions) ? data.actions : [];
+      if (ok && data.reply) return { ok, text: data.reply, actions, model: data.model || '', source: data.source || '' };
 
       if (data.challenge === 'turnstile' && data.sitekey && attempt < RETRY_DELAYS.length) {
         setStatus('Verifikasi singkat dulu, ya.');
         turnstile = await solveTurnstile(data.sitekey, log).catch(() => '');
-        if (!turnstile) return { ok: false, text: data.error };
+        if (!turnstile) return { ok: false, text: data.error, actions };
         setStatus('Sedang mengetik...');
       } else if (data.busy && attempt < RETRY_DELAYS.length) {
         setStatus('Asisten sedang ramai, menunggu giliran...');
         await wait(Math.max(RETRY_DELAYS[attempt], (data.retry_after || 0) * 1000));
         setStatus('Sedang mengetik...');
       } else {
-        return { ok: false, text: data.error };
+        return { ok: false, text: data.error, actions };
       }
     }
   };
@@ -244,16 +207,19 @@ export function initChatbot(root) {
       reply = null;
     }
     if (reply?.ok) {
-      history.push({ role: 'assistant', content: reply.text });
+      history.push({ role: 'assistant', content: reply.text, actions: reply.actions });
       saveHistory(history);
       window.fdsTrackEvent?.('chatbot_message', { model: reply.model, source: reply.source });
     } else {
       history.pop();
     }
-    reply = reply?.text;
 
     typing.remove();
-    bubble(log, 'assistant', reply || 'Maaf, asisten sedang tidak dapat dihubungi. Silakan hubungi tim kami lewat halaman Kontak.');
+    if (reply?.text) {
+      bubble(log, 'assistant', reply.text, reply.actions);
+    } else {
+      bubble(log, 'assistant', 'Maaf, asisten sedang tidak dapat dihubungi. Silakan hubungi tim kami lewat tombol di bawah.', contactActions);
+    }
     busy = false;
     send.disabled = false;
     input.focus();

@@ -77,14 +77,18 @@ class RestController
     /**
      * @param array<int, array{role: string, content: string}> $history
      * @param array<string, string> $extra Data tambahan untuk widget (mis. tiket verifikasi).
+     *
+     * Setiap jawaban membawa `actions`: tombol produk/kontak yang dirender widget (lihat Actions).
      */
     private static function answer(array $history, RateLimiter $limiter, array $extra): \WP_REST_Response
     {
-        $quick = QuickAnswers::match((string) end($history)['content']);
+        $question = (string) end($history)['content'];
+        $quick    = QuickAnswers::match($question);
         if ($quick !== null) {
             $limiter->hit();
+            $actions = Actions::build($question, $quick['reply'], $quick['contact']);
 
-            return self::ok(['reply' => $quick, 'source' => 'quick'] + $extra);
+            return self::ok(['reply' => $quick['reply'], 'source' => 'quick', 'actions' => $actions] + $extra);
         }
 
         $settings = Settings::get();
@@ -94,7 +98,7 @@ class RestController
         if ($cached !== null) {
             $limiter->hit();
 
-            return self::ok($cached + ['source' => 'cache'] + $extra);
+            return self::ok($cached + ['source' => 'cache', 'actions' => Actions::build($question, $cached['reply'])] + $extra);
         }
 
         $slots = new Slots((int) $settings['max_concurrent']);
@@ -102,7 +106,7 @@ class RestController
             $response = self::error(
                 QuickAnswers::fallback('Asisten sedang melayani banyak pertanyaan.'),
                 503,
-                ['busy' => true, 'retry_after' => self::RETRY_AFTER] + $extra,
+                ['busy' => true, 'retry_after' => self::RETRY_AFTER, 'actions' => Actions::build('', '', true)] + $extra,
             );
             $response->header('Retry-After', (string) self::RETRY_AFTER);
 
@@ -118,13 +122,13 @@ class RestController
         } catch (\RuntimeException $e) {
             error_log('[FDS Chatbot] ' . $e->getMessage());
 
-            return self::error(QuickAnswers::fallback('Asisten sedang tidak tersedia.'), 503, $extra);
+            return self::error(QuickAnswers::fallback('Asisten sedang tidak tersedia.'), 503, ['actions' => Actions::build('', '', true)] + $extra);
         } finally {
             $slots->release();
         }
         $cache->put($key, $answer);
 
-        return self::ok($answer + ['source' => 'model'] + $extra);
+        return self::ok($answer + ['source' => 'model', 'actions' => Actions::build($question, $answer['reply'])] + $extra);
     }
 
     /**

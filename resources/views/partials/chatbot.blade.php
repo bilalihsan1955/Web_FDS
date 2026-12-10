@@ -4,7 +4,8 @@
      class="fixed bottom-5 left-5 z-[9995] flex flex-col items-start gap-3"
      data-fds-chatbot
      data-endpoint="{!! esc_url($fds_chatbot['endpoint']) !!}"
-     data-welcome="{{ $fds_chatbot['welcome'] }}">
+     data-welcome="{{ $fds_chatbot['welcome'] }}"
+     data-actions="{{ $fds_chatbot['actions'] }}">
   <section id="fds-chatbot-panel"
            class="hidden flex-col w-[min(380px,calc(100vw-2.5rem))] h-[min(560px,calc(100dvh-7rem))] bg-white rounded-[1.5rem] border border-black/[0.08] shadow-[0_24px_60px_-12px_rgba(0,0,0,0.22)] overflow-hidden"
            role="dialog" aria-labelledby="fds-chatbot-title">
